@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>信君粥粥 · 照片圣诞树</title>
+  <link rel="stylesheet" href="album.css">
+  <script defer src="three.min.js"></script>
+  <script defer src="album.js"></script>
+</head>
+<body>
+  <main id="scene" aria-label="三维照片圣诞树">
+    <canvas id="lights" aria-hidden="true"></canvas>
+    <div id="ornaments"></div>
+  </main>
+  <header><span class="star" aria-hidden="true">✷</span><div><h1>信君粥粥的照片树</h1><p>微博相册 · 64 张照片</p></div></header>
+  <footer>
+    <span class="hint">拖拽旋转 · 滚轮缩放 · 单击 Q 弹 · 双击看大图</span>
+    <nav aria-label="照片树控制">
+      <button id="rotate" aria-pressed="true">暂停旋转</button>
+      <button id="bounce">一起 Q 弹</button>
+      <button id="view-photo">查看照片</button>
+      <span class="divider"></span>
+      <button id="smaller" aria-label="缩小">−</button><button id="reset">复位</button><button id="larger" aria-label="放大">＋</button>
+      <span class="divider"></span>
+      <button id="music" aria-pressed="false">♫ 开启配乐</button>
+    </nav>
+  </footer>
+  <dialog id="viewer" aria-label="相册大图">
+    <article>
+      <div class="viewer-head"><span>信君粥粥 <b> / </b> 微博相册</span><button id="close" aria-label="关闭大图">×</button></div>
+      <div class="image-frame"><img id="full" alt=""></div>
+      <div class="viewer-foot"><button id="previous">上一张</button><output id="count" aria-live="polite"></output><button id="next">下一张</button></div>
+    </article>
+  </dialog>
+</body>
+</html>
