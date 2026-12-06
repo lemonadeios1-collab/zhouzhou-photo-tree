@@ -211,96 +211,31 @@ function frame(time) {
 addEventListener('resize', resize);
 resize(); paint(0); requestAnimationFrame(frame);
 
-// Original music-box melody. Synthesis keeps playback available offline.
+// Play the bundled music-box recording.
 const musicButton = document.querySelector('#music');
-const melody = [
-  [76,1],[79,1],[81,1],[79,1],[76,2],[74,1],[72,1],
-  [74,1],[76,1],[79,2],[76,2],[72,2],
-  [76,1],[79,1],[84,1],[83,1],[81,2],[79,1],[76,1],
-  [74,2],[72,2],[71,2],[67,2],
-  [69,1],[72,1],[76,2],[79,1],[76,1],[74,2],
-  [72,1],[74,1],[76,2],[74,2],[71,2],
-  [72,1],[76,1],[79,1],[84,1],[83,2],[79,2],
-  [76,2],[74,2],[72,4]
-];
-const chords = [[48,55,60,64],[53,57,60,65],[45,52,57,60],[43,50,55,59]];
-let musicContext = null, musicTimer = null;
-
-function chime(context, output, midi, at, duration, volume) {
-  const frequency = 440 * Math.pow(2,(midi-69)/12);
-  for (const [ratio,level] of [[1,1],[2,.24],[3,.06]]) {
-    const oscillator = context.createOscillator();
-    const envelope = context.createGain();
-    oscillator.type = 'sine';
-    oscillator.frequency.value = frequency * ratio;
-    envelope.gain.setValueAtTime(0,at);
-    envelope.gain.linearRampToValueAtTime(volume * level,at+.012);
-    envelope.gain.exponentialRampToValueAtTime(.0001,at+duration);
-    oscillator.connect(envelope); envelope.connect(output);
-    oscillator.start(at); oscillator.stop(at+duration+.04);
-    oscillator.onended = () => { oscillator.disconnect(); envelope.disconnect(); };
-  }
-}
-async function startMusic() {
-  const AudioEngine = window.AudioContext || window.webkitAudioContext;
-  if(!AudioEngine) throw new Error('此浏览器暂不支持配乐');
-  const context = new AudioEngine();
-  musicContext = context;
-  await context.resume();
-  const master = context.createGain();
-  master.gain.value = .48;
-  const compressor = context.createDynamicsCompressor();
-  master.connect(compressor); compressor.connect(context.destination);
-  // A quiet stereo echo gives the bell notes a soft, spacious tail.
-  const delay = context.createDelay(1);
-  const echo = context.createGain();
-  delay.delayTime.value = .32; echo.gain.value = .18;
-  master.connect(delay); delay.connect(echo); echo.connect(compressor);
-  const beat = .55;
-  let nextNote = context.currentTime + .08, noteIndex = 0;
-  let nextChord = nextNote, chordIndex = 0;
-  function schedule() {
-    if(context.state !== 'running') return;
-    const now = context.currentTime;
-    nextNote = Math.max(nextNote, now);
-    nextChord = Math.max(nextChord, now);
-    while(nextNote < now+.3) {
-      const [note,beats] = melody[noteIndex++ % melody.length];
-      chime(context,master,note,nextNote,Math.max(1.2,beats*beat),.13);
-      nextNote += beats*beat;
-    }
-    while(nextChord < now+.3) {
-      const chord = chords[chordIndex++ % chords.length];
-      chord.forEach((note,i) => chime(context,master,note,nextChord+i*.10,3.4,.045));
-      nextChord += beat*8;
-    }
-  }
-  schedule(); musicTimer = setInterval(schedule,100);
+const bgm = document.querySelector('#bgm');
+bgm.volume = 0.55;
+function updateMusicButton() {
+  const playing = !bgm.paused;
+  musicButton.textContent = playing ? '♫ 关闭配乐' : '♫ 开启配乐';
+  musicButton.setAttribute('aria-pressed', String(playing));
 }
 musicButton.onclick = async () => {
   musicButton.disabled = true;
+  musicButton.title = '';
   try {
-    if(musicContext) {
-      clearInterval(musicTimer);
-      await musicContext.close(); musicContext = null;
-      musicButton.textContent = '♫ 开启配乐';
-      musicButton.setAttribute('aria-pressed','false');
-    } else {
-      await startMusic();
-      musicButton.textContent = '♫ 关闭配乐';
-      musicButton.setAttribute('aria-pressed','true');
-    }
-  } catch(error) {
-    clearInterval(musicTimer);
-    if(musicContext && musicContext.state !== 'closed') await musicContext.close();
-    musicContext = null;
+    if (bgm.paused) await bgm.play();
+    else bgm.pause();
+  } catch (error) {
     musicButton.textContent = '♫ 重试配乐';
-    musicButton.title = error.message;
-    musicButton.setAttribute('aria-pressed','false');
+    musicButton.setAttribute('aria-pressed', 'false');
+    musicButton.title = '配乐加载失败，请确认 music.wav 已上传到网页同一目录。';
   } finally { musicButton.disabled = false; }
 };
-document.addEventListener('visibilitychange', () => {
-  if(!musicContext) return;
-  const operation = document.hidden ? musicContext.suspend() : musicContext.resume();
-  operation.catch(() => {});
+bgm.addEventListener('play', updateMusicButton);
+bgm.addEventListener('pause', updateMusicButton);
+bgm.addEventListener('error', () => {
+  musicButton.textContent = '♫ 重试配乐';
+  musicButton.setAttribute('aria-pressed', 'false');
+  musicButton.title = '配乐加载失败，请确认 music.wav 已上传到网页同一目录。';
 });
