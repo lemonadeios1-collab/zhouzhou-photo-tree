@@ -5,15 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>信君粥粥 · 照片圣诞树</title>
   <link rel="preload" as="image" href="thumbs-atlas.jpg">
-  <link rel="stylesheet" href="album.css?v=snow1">
-  <script defer src="album.js?v=snow1"></script>
+  <link rel="stylesheet" href="album.css?v=glow1">
+  <script defer src="album.js?v=glow1"></script>
 </head>
 <body>
   <main id="scene" aria-label="三维照片圣诞树">
     <canvas id="lights" aria-hidden="true"></canvas>
     <div id="ornaments"></div>
+    <canvas id="ribbon-glow" aria-hidden="true"></canvas>
     <canvas id="snow" aria-hidden="true"></canvas>
   </main>
+  <aside id="palette-dock" aria-label="灯光配色"></aside>
   <header><span class="star" aria-hidden="true">✷</span><div><h1>信君粥粥的照片树</h1><p>微博相册 · 64 张照片</p></div></header>
   <footer>
     <span class="hint">拖拽旋转 · 滚轮缩放 · 单击 Q 弹 · 双击看大图</span>
@@ -36,6 +38,6 @@
       <div class="viewer-foot"><button id="previous">上一张</button><output id="count" aria-live="polite"></output><button id="next">下一张</button></div>
     </article>
   </dialog>
-  <audio id="bgm" src="music.wav" loop preload="none"></audio>
+  <audio id="bgm" src="music.wav" autoplay loop preload="auto"></audio>
 </body>
 </html>

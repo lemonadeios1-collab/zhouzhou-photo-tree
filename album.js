@@ -3,6 +3,8 @@
 const scene = document.querySelector('#scene');
 const canvas = document.querySelector('#lights');
 const ctx = canvas.getContext('2d');
+const ribbonCanvas = document.querySelector('#ribbon-glow');
+const ribbonContext = ribbonCanvas.getContext('2d');
 const dustCanvas = document.createElement('canvas');
 const dustContext = dustCanvas.getContext('2d');
 const snowCanvas = document.querySelector('#snow');
@@ -70,27 +72,95 @@ rings.forEach((n, level) => {
   }
 });
 
-const bulbColors = [
-  ['#fff5ca', '#edbf64', '#af7735', '#f6cd8666'],
-  ['#effff7', '#9bdec4', '#3e9d80', '#9bead866'],
-  ['#fff3f2', '#efb6c0', '#b66a87', '#f7b3cb66'],
-  ['#ffffff', '#d8e6ed', '#89a5b4', '#d8f3ff66']
+// Palette colors and dual halo motion adapted from chong1113/mochi-tree (MIT).
+const palettes = [
+  {name:'祖母绿香槟', skyTop:'#040712',skyMid:'#0a1824',accent:'#ffdf7d',secondary:'#2ce09b',star:'#fff6c4',emissive:'#ffcf54',jewels:['#ffdf7d','#72ebba','#f4937a','#fff7eb']},
+  {name:'棱镜极光',skyTop:'#05061a',skyMid:'#121538',accent:'#6ee2ff',secondary:'#a366ff',star:'#f0f9ff',emissive:'#818cf8',jewels:['#38bdf8','#c084fc','#ff6ea8','#2dd4bf']},
+  {name:'绯红鎏金',skyTop:'#10050b',skyMid:'#230c18',accent:'#fbd271',secondary:'#e63956',star:'#fff3cc',emissive:'#f5b841',jewels:['#fbd271','#ff5c77','#f49368','#fff3df']},
+  {name:'樱花粉钻',skyTop:'#0f091a',skyMid:'#211532',accent:'#ffa8cb',secondary:'#b598ff',star:'#fff5fa',emissive:'#f9a8d4',jewels:['#f472b6','#c084fc','#fde68a','#ffffff']},
+  {name:'北欧冰川',skyTop:'#030c1a',skyMid:'#0b213b',accent:'#5eead4',secondary:'#5ec8ff',star:'#f0f9ff',emissive:'#5eead4',jewels:['#38bdf8','#2dd4bf','#e0f2fe','#fde68a']},
+  {name:'京都落日',skyTop:'#100906',skyMid:'#24150e',accent:'#ffe57f',secondary:'#e65c35',star:'#fff7d6',emissive:'#f59e0b',jewels:['#fb923c','#facc15','#4ade80','#fff5e0']}
 ];
+let paletteIndex = 0;
+let palette = palettes[0];
+let bulbSprite, starHaloSprite;
+function makeGlowSprite(color) {
+  const sprite = document.createElement('canvas');
+  sprite.width = sprite.height = 128;
+  const context = sprite.getContext('2d');
+  const glow = context.createRadialGradient(64,64,0,64,64,64);
+  glow.addColorStop(0,'#ffffff');
+  glow.addColorStop(.07,'#fffdf0');
+  glow.addColorStop(.18,color + 'ee');
+  glow.addColorStop(.42,color + '65');
+  glow.addColorStop(1,color + '00');
+  context.fillStyle = glow; context.fillRect(0,0,128,128);
+  return sprite;
+}
+const whiteGlowSprite = makeGlowSprite('#fff8e7');
 const lightOrnaments = Array.from({length: 28}, (_, i) => {
   const tier = Math.floor(i / 4);
   const angle = (i % 4) * TAU / 4 + tier * .73 + .38;
   const element = document.createElement('span');
   element.className = 'tree-bulb';
   element.setAttribute('aria-hidden', 'true');
-  const [highlight, color, shade, glow] = bulbColors[i % bulbColors.length];
-  element.style.setProperty('--bulb-highlight', highlight);
-  element.style.setProperty('--bulb-color', color);
-  element.style.setProperty('--bulb-shade', shade);
-  element.style.setProperty('--bulb-glow', glow);
   element.style.setProperty('--bulb-delay', -(i % 9) * .41 + 's');
   ornaments.append(element);
   return {element, p: cone(3.30 - tier * .432, -2.96 + tier * .86, angle), size: .235 - tier * .009, depthOrder: null};
 });
+const paletteDock = document.querySelector('#palette-dock');
+let paletteTimer = null;
+const paletteButtons = palettes.map((colors, i) => {
+  const button = document.createElement('button');
+  button.className = 'palette-swatch';
+  button.title = button.ariaLabel = colors.name;
+  button.style.background = 'linear-gradient(140deg,' + colors.accent + ',' + colors.secondary + ' 60%,' + colors.skyMid + ')';
+  button.onclick = () => {
+    clearInterval(paletteTimer); paletteTimer = null;
+    autoPaletteButton.setAttribute('aria-pressed','false');
+    applyPalette(i);
+  };
+  paletteDock.append(button);
+  return button;
+});
+const autoPaletteButton = document.createElement('button');
+autoPaletteButton.id = 'palette-auto';
+autoPaletteButton.className = 'palette-swatch';
+autoPaletteButton.textContent = '✦';
+autoPaletteButton.title = autoPaletteButton.ariaLabel = '自动切换配色';
+autoPaletteButton.setAttribute('aria-pressed','false');
+autoPaletteButton.onclick = () => {
+  if (paletteTimer) {
+    clearInterval(paletteTimer); paletteTimer = null;
+  } else {
+    applyPalette((paletteIndex + 1) % palettes.length);
+    paletteTimer = setInterval(() => {
+      if (!document.hidden) applyPalette((paletteIndex + 1) % palettes.length);
+    },10000);
+  }
+  autoPaletteButton.setAttribute('aria-pressed',String(!!paletteTimer));
+};
+paletteDock.append(autoPaletteButton);
+function applyPalette(index) {
+  paletteIndex = index;
+  palette = palettes[index];
+  scene.style.setProperty('--sky-top',palette.skyTop);
+  scene.style.setProperty('--sky-mid',palette.skyMid);
+  scene.style.setProperty('--aurora-a',palette.accent + '30');
+  scene.style.setProperty('--aurora-b',palette.secondary + '32');
+  document.documentElement.style.setProperty('--accent',palette.accent);
+  paletteButtons.forEach((button,i) => button.setAttribute('aria-pressed',String(i === index)));
+  lightOrnaments.forEach(({element},i) => {
+    const color = palette.jewels[i % palette.jewels.length];
+    element.style.setProperty('--bulb-highlight','#fffef5');
+    element.style.setProperty('--bulb-color',color);
+    element.style.setProperty('--bulb-shade',color);
+    element.style.setProperty('--bulb-glow',color + 'b8');
+  });
+  bulbSprite = makeGlowSprite(palette.accent);
+  starHaloSprite = makeGlowSprite(palette.emissive);
+}
+applyPalette(0);
 // A small cached glow sprite keeps snow rendering inexpensive on phones.
 const snowSprite = document.createElement('canvas');
 snowSprite.width = snowSprite.height = 32;
@@ -142,6 +212,8 @@ function resize() {
   const ratio = Math.min(devicePixelRatio || 1, maxRatio);
   canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ribbonCanvas.width = canvas.width; ribbonCanvas.height = canvas.height;
+  ribbonContext.setTransform(ratio, 0, 0, ratio, 0, 0);
   snowCanvas.width = canvas.width; snowCanvas.height = canvas.height;
   snowContext.setTransform(ratio, 0, 0, ratio, 0, 0);
   dustCanvas.width = canvas.width; dustCanvas.height = canvas.height;
@@ -173,37 +245,95 @@ const dust = Array.from({length: 100}, (_, i) => ({
   x: ((i * 0.618034 + 0.12) % 1), y: ((i * 0.754878 + 0.31) % 1),
   radius: 0.48 + (i % 4) * 0.32
 }));
-function drawStar(x,y,r) {
+function drawStar(x,y,r,time) {
+  const seconds = reduceMotion.matches ? 0 : time / 1000;
   ctx.save(); ctx.translate(x,y);
+  const pulse = 1 + Math.sin(seconds * 3.4) * .06;
+  ctx.globalAlpha = .40;
+  ctx.drawImage(starHaloSprite,-r*4*pulse,-r*4*pulse,r*8*pulse,r*8*pulse);
+  ctx.globalAlpha = .68;
+  ctx.drawImage(whiteGlowSprite,-r*4.8,-r*.34,r*9.6,r*.68);
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = palette.accent; ctx.lineWidth = Math.max(.8,r*.028);
+  ctx.shadowBlur = 8; ctx.shadowColor = palette.emissive;
   ctx.beginPath();
-  for(let i=0;i<10;i++){
-    const a = i*Math.PI/5 - Math.PI/2, len = r * (i%2 ? 0.43 : 1);
-    const px = Math.cos(a)*len, py = Math.sin(a)*len;
-    if (i === 0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+  ctx.ellipse(0,0,r*1.43,r*(.76+Math.sin(seconds*.9)*.30),seconds*.48,0,TAU);
+  ctx.stroke();
+  ctx.strokeStyle = '#fff9e8';
+  ctx.beginPath();
+  ctx.ellipse(0,0,r*1.17,r*.72,-seconds*.68+.7,0,TAU);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  const halfWidth = r * (.76 + Math.cos(seconds*.78)*.14);
+  const vertices = [[0,-r*1.40],[halfWidth,0],[0,r*1.40],[-halfWidth,0]];
+  const facets = ['#fffffa',palette.star,'#d8dcd8','#fffdf4'];
+  for (let i=0;i<4;i++) {
+    const a=vertices[i], b=vertices[(i+1)%4];
+    ctx.fillStyle=facets[i];
+    ctx.beginPath(); ctx.moveTo(r*.03,-r*.04); ctx.lineTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.closePath(); ctx.fill();
   }
-  ctx.closePath(); ctx.shadowBlur = 20; ctx.shadowColor = '#f1b34c';
-  const gold = ctx.createLinearGradient(-r,-r,r,r);
-  gold.addColorStop(0,'#fff9cd'); gold.addColorStop(0.55,'#f4c677'); gold.addColorStop(1,'#b97f39');
-  ctx.fillStyle = gold; ctx.fill(); ctx.restore();
+  // Glitter trails descend from the star into the top of the tree.
+  for (let i=0;i<32;i++) {
+    const progress=(i*.618034+seconds*.36)%1;
+    const sx=Math.sin(i*2.41+seconds)*r*(.10+progress*.34);
+    const sy=r*(1.45+progress*1.65);
+    const size=r*(.10+(i%3)*.025);
+    ctx.globalAlpha=(1-progress)*.9;
+    ctx.drawImage(whiteGlowSprite,sx-size/2,sy-size/2,size,size);
+  }
+  ctx.restore();
 }
 function paint(time) {
   sinYaw = Math.sin(yaw); cosYaw = Math.cos(yaw);
   sinPitch = Math.sin(pitch); cosPitch = Math.cos(pitch);
   ctx.clearRect(0,0,width,height);
   ctx.drawImage(dustCanvas, 0, 0, width, height);
-  ctx.lineWidth = Math.max(0.7, unit * zoom * 0.012);
-  ctx.strokeStyle = 'rgba(209,175,105,.63)'; ctx.beginPath();
+  ctx.beginPath();
   garland.forEach((p,i) => { const q = project(p); if(i) ctx.lineTo(q.x,q.y); else ctx.moveTo(q.x,q.y); });
+  ctx.lineWidth = Math.max(4,unit * zoom * .13);
+  ctx.strokeStyle = palette.accent + '20';
   ctx.stroke();
+  ctx.lineWidth = Math.max(2,unit * zoom * .052);
+  ctx.strokeStyle = palette.accent + '88';
+  ctx.stroke();
+  ctx.lineWidth = Math.max(1,unit * zoom * .018);
+  ctx.strokeStyle = '#fff9dfee';
+  ctx.stroke();
+  ribbonContext.clearRect(0,0,width,height);
+  if (lightsEnabled) {
+    ribbonContext.beginPath();
+    let connected = false;
+    for (const point of garland) {
+      const q = project(point);
+      if (q.z <= 0) { connected = false; continue; }
+      if (connected) ribbonContext.lineTo(q.x,q.y);
+      else ribbonContext.moveTo(q.x,q.y);
+      connected = true;
+    }
+    ribbonContext.lineWidth = Math.max(4,unit * zoom * .10);
+    ribbonContext.strokeStyle = palette.accent + '28';
+    ribbonContext.stroke();
+    ribbonContext.lineWidth = Math.max(2,unit * zoom * .040);
+    ribbonContext.strokeStyle = palette.accent + '99';
+    ribbonContext.stroke();
+    ribbonContext.lineWidth = Math.max(.8,unit * zoom * .014);
+    ribbonContext.strokeStyle = '#fffdf4d9';
+    ribbonContext.stroke();
+    for (const point of bulbs) {
+      const q = project(point);
+      if (q.z <= 0) continue;
+      const size = Math.max(8,q.scale * .22);
+      ribbonContext.drawImage(bulbSprite,q.x-size/2,q.y-size/2,size,size);
+    }
+  }
   if (lightsEnabled) bulbs.forEach((p,i) => {
     const q = project(p);
-    const rad = Math.max(1,q.scale * 0.025);
-    ctx.fillStyle = i % 4 === 0 ? '#fff6cb' : '#ecc17f';
-    ctx.beginPath(); ctx.arc(q.x,q.y,rad,0,TAU); ctx.fill();
-    ctx.fillStyle = 'rgba(251,204,125,.12)';
-    ctx.beginPath(); ctx.arc(q.x,q.y,rad*2.7,0,TAU); ctx.fill();
+    const size = Math.max(9,q.scale * .28);
+    ctx.globalAlpha = reduceMotion.matches ? .9 : .88 + Math.sin(time*.0017+i*.5)*.12;
+    ctx.drawImage(i%4 === 0 ? whiteGlowSprite : bulbSprite,q.x-size/2,q.y-size/2,size,size);
   });
-  const top = project({x:0,y:3.50,z:0}); drawStar(top.x,top.y,top.scale*0.34);
+  ctx.globalAlpha = 1;
+  const top = project({x:0,y:3.50,z:0}); drawStar(top.x,top.y,top.scale*.44,time);
   for (const light of lightOrnaments) {
     const q = project(light.p);
     light.element.style.transform = 'translate3d(' + q.x + 'px,' + q.y + 'px,0) translate(-50%,-50%) scale(' + q.scale / unit + ')';
@@ -330,27 +460,54 @@ resize(); paint(0); requestAnimationFrame(frame);
 const musicButton = document.querySelector('#music');
 const bgm = document.querySelector('#bgm');
 bgm.volume = 0.55;
+let musicRequested = false;
+let userMutedMusic = false;
 function updateMusicButton() {
   const playing = !bgm.paused;
   musicButton.textContent = playing ? '♫ 关闭配乐' : '♫ 开启配乐';
   musicButton.setAttribute('aria-pressed', String(playing));
 }
-musicButton.onclick = async () => {
-  musicButton.disabled = true;
+function startMusic() {
+  musicRequested = true;
   musicButton.title = '';
-  try {
-    if (bgm.paused) await bgm.play();
-    else bgm.pause();
-  } catch (error) {
-    musicButton.textContent = '♫ 重试配乐';
+  musicButton.textContent = '♫ 加载中…';
+  bgm.play().catch(error => {
+    if (userMutedMusic) return;
+    musicRequested = false;
+    musicButton.textContent = error.name === 'NotAllowedError' ? '♫ 点击配乐' : '♫ 重试配乐';
     musicButton.setAttribute('aria-pressed', 'false');
-    musicButton.title = '配乐加载失败，请确认 music.wav 已上传到网页同一目录。';
-  } finally { musicButton.disabled = false; }
+    musicButton.title = error.name === 'NotAllowedError' ? '点击页面或此按钮开始播放' : '配乐加载失败，请点击重试';
+  });
+}
+musicButton.onclick = () => {
+  if (musicRequested || !bgm.paused) {
+    userMutedMusic = true;
+    musicRequested = false;
+    bgm.pause();
+    updateMusicButton();
+  } else {
+    userMutedMusic = false;
+    startMusic();
+  }
 };
-bgm.addEventListener('play', updateMusicButton);
-bgm.addEventListener('pause', updateMusicButton);
+bgm.addEventListener('playing', () => {
+  musicRequested = true;
+  updateMusicButton();
+});
+bgm.addEventListener('pause', () => {
+  musicRequested = false;
+  updateMusicButton();
+});
+bgm.addEventListener('waiting', () => {
+  if (!userMutedMusic) musicButton.textContent = '♫ 加载中…';
+});
 bgm.addEventListener('error', () => {
+  musicRequested = false;
   musicButton.textContent = '♫ 重试配乐';
   musicButton.setAttribute('aria-pressed', 'false');
   musicButton.title = '配乐加载失败，请确认 music.wav 已上传到网页同一目录。';
 });
+document.addEventListener('pointerdown', event => {
+  if (!event.target.closest('#music') && !userMutedMusic && bgm.paused) startMusic();
+}, {once:true, capture:true});
+startMusic();
