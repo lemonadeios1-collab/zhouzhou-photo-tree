@@ -40,9 +40,11 @@ rings.forEach((n, level) => {
     const button = document.createElement('button');
     button.className = 'photo';
     button.setAttribute('aria-label', '第 ' + (i + 1) + ' 张照片，点击 Q 弹');
-    const img = new Image();
-    img.alt = ''; img.draggable = false; img.src = folderPath('thumbs', i);
-    button.append(img);
+    const preview = document.createElement('span');
+    preview.className = 'photo-image';
+    preview.setAttribute('aria-hidden', 'true');
+    preview.style.backgroundPosition = ((i % 8) / 7 * 100) + '% ' + (Math.floor(i / 8) / 7 * 100) + '%';
+    button.append(preview);
     button.addEventListener('click', e => { if (e.detail === 0) bouncePhoto(i); });
     ornaments.append(button);
     photos.push({ button, i, p: cone(r, y, angle), angle, size: 0.99 - level * 0.038, bounceAt: -10000 });
