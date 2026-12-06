@@ -8,7 +8,7 @@ const viewer = document.querySelector('#viewer');
 const full = document.querySelector('#full');
 const count = document.querySelector('#count');
 const TAU = Math.PI * 2;
-const limit = THREE.MathUtils.clamp;
+const limit = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
 const folderPath = (folder, i) => folder + '/' + String(i + 1).padStart(2, '0') + '.jpg';
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let yaw = 0.22, pitch = 0.12, zoom = 1;
@@ -28,7 +28,7 @@ rotateButton.onclick = () => { autoRotate = !autoRotate; updateRotateButton(); }
 // Seven rings, using the ornament counts of the reference installation.
 const rings = [15, 13, 11, 9, 7, 5, 4];
 function cone(radius, y, angle) {
-  return new THREE.Vector3(radius * Math.sin(angle), y, radius * Math.cos(angle));
+  return { x: radius * Math.sin(angle), y, z: radius * Math.cos(angle) };
 }
 const photos = [];
 rings.forEach((n, level) => {
