@@ -3,6 +3,8 @@
 const scene = document.querySelector('#scene');
 const canvas = document.querySelector('#lights');
 const ctx = canvas.getContext('2d');
+const dustCanvas = document.createElement('canvas');
+const dustContext = dustCanvas.getContext('2d');
 const ornaments = document.querySelector('#ornaments');
 const viewer = document.querySelector('#viewer');
 const full = document.querySelector('#full');
@@ -47,7 +49,7 @@ rings.forEach((n, level) => {
     button.append(preview);
     button.addEventListener('click', e => { if (e.detail === 0) bouncePhoto(i); });
     ornaments.append(button);
-    photos.push({ button, i, p: cone(r, y, angle), angle, size: 0.99 - level * 0.038, bounceAt: -10000 });
+    photos.push({ button, i, p: cone(r, y, angle), angle, size: 0.99 - level * 0.038, bounceAt: -10000, depthOrder: null, opacity: null });
   }
 });
 
@@ -66,9 +68,18 @@ function resize() {
   const top = small ? 74 : 22, bottom = small ? 145 : 120;
   unit = Math.max(1, Math.min((height - top - bottom) / 8.85, width / 8.6));
   centerY = top + (height - top - bottom) / 2 - unit * 0.15;
-  const ratio = Math.min(devicePixelRatio || 1, 2);
+  const maxRatio = matchMedia('(pointer: coarse)').matches ? 1.5 : 2;
+  const ratio = Math.min(devicePixelRatio || 1, maxRatio);
   canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  dustCanvas.width = canvas.width; dustCanvas.height = canvas.height;
+  dustContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+  for (const d of dust) {
+    dustContext.fillStyle = 'rgba(231,222,178,' + (0.16 + d.radius * 0.2) + ')';
+    dustContext.beginPath();
+    dustContext.arc(d.x * width, d.y * height, d.radius, 0, TAU);
+    dustContext.fill();
+  }
   photos.forEach(({button,size}) => {
     button.style.width = unit * size + 'px';
     button.style.height = unit * size * 1.06 + 'px';
@@ -77,8 +88,8 @@ function resize() {
 }
 
 const garland = [], bulbs = [];
-for (let i = 0; i <= 500; i++) {
-  const t = i / 500;
+for (let i = 0; i <= 240; i++) {
+  const t = i / 240;
   const p = cone(3.30 * (1 - t) + 0.06, -3.13 + t * 6.40, t * TAU * 7.35);
   garland.push(p);
   if (i % 2 === 0) bulbs.push(p);
@@ -104,10 +115,7 @@ function paint(time) {
   sinYaw = Math.sin(yaw); cosYaw = Math.cos(yaw);
   sinPitch = Math.sin(pitch); cosPitch = Math.cos(pitch);
   ctx.clearRect(0,0,width,height);
-  for (const d of dust) {
-    ctx.fillStyle = 'rgba(231,222,178,' + (0.16 + d.radius * 0.2) + ')';
-    ctx.beginPath(); ctx.arc(d.x*width,d.y*height,d.radius,0,TAU); ctx.fill();
-  }
+  ctx.drawImage(dustCanvas, 0, 0, width, height);
   ctx.lineWidth = Math.max(0.7, unit * zoom * 0.012);
   ctx.strokeStyle = 'rgba(209,175,105,.63)'; ctx.beginPath();
   garland.forEach((p,i) => { const q = project(p); if(i) ctx.lineTo(q.x,q.y); else ctx.moveTo(q.x,q.y); });
@@ -121,7 +129,8 @@ function paint(time) {
     ctx.beginPath(); ctx.arc(q.x,q.y,rad*2.7,0,TAU); ctx.fill();
   });
   const top = project({x:0,y:3.50,z:0}); drawStar(top.x,top.y,top.scale*0.34);
-  for(const {p,button,angle,i,bounceAt} of photos) {
+  for(const photo of photos) {
+    const {p,button,angle,i,bounceAt} = photo;
     const q = project(p);
     const facing = Math.cos(angle + yaw);
     const scale = q.scale / unit;
@@ -131,9 +140,17 @@ function paint(time) {
     const hop = !reduceMotion.matches && age >= 0 && age < 1.5
       ? Math.max(0, Math.sin(age * 9)) * Math.exp(-4 * age) * q.scale * .36 : 0;
     const tilt = Math.sin(angle + yaw) * 9 + (reduceMotion.matches ? 0 : 1.2 * Math.sin(time * .0008 + i) + spring * 12);
-    button.style.transform = 'translate(' + q.x + 'px,' + (q.y-hop) + 'px) translate(-50%,-50%) rotate(' + tilt + 'deg) scale(' + (scale * (.70 + .30 * Math.abs(facing)) * (1+squish)) + ',' + (scale / (1+squish)) + ')';
-    button.style.zIndex = String(Math.round(1000 + q.z * 120));
-    button.style.opacity = String(.76 + .24 * (facing + 1) / 2);
+    button.style.transform = 'translate3d(' + q.x + 'px,' + (q.y-hop) + 'px,0) translate(-50%,-50%) rotate(' + tilt + 'deg) scale(' + (scale * (.70 + .30 * Math.abs(facing)) * (1+squish)) + ',' + (scale / (1+squish)) + ')';
+    const depthOrder = Math.round(1000 + q.z * 120);
+    if (depthOrder !== photo.depthOrder) {
+      button.style.zIndex = String(depthOrder);
+      photo.depthOrder = depthOrder;
+    }
+    const opacity = Math.round((.76 + .24 * (facing + 1) / 2) * 100) / 100;
+    if (opacity !== photo.opacity) {
+      button.style.opacity = String(opacity);
+      photo.opacity = opacity;
+    }
   }
 }
 
@@ -202,13 +219,24 @@ scene.addEventListener('pointerup', e => {
   drag = null; scene.classList.remove('dragging');
 });
 scene.addEventListener('lostpointercapture', () => { drag = null; scene.classList.remove('dragging'); });
-let lastFrame = 0;
+const frameInterval = 1000 / 60;
+let lastFrame = null;
+let nextFrame = 0;
 function frame(time) {
-  if(!viewer.open && time-lastFrame >= 30) {
-    if(!drag?.moved && autoRotate) yaw += Math.min(time-lastFrame,100)*.00013;
-    paint(time); lastFrame = time;
-  }
   requestAnimationFrame(frame);
+  if (viewer.open || document.hidden) {
+    lastFrame = null;
+    nextFrame = 0;
+    return;
+  }
+  // Small timing jitter must not turn a 60 Hz display into a 30 FPS loop.
+  if (time < nextFrame - 0.5) return;
+  const elapsed = lastFrame === null ? 0 : Math.min(time - lastFrame, 100);
+  if (!drag?.moved && autoRotate) yaw += elapsed * .00013;
+  paint(time);
+  lastFrame = time;
+  nextFrame += frameInterval;
+  if (nextFrame <= time) nextFrame = time + frameInterval;
 }
 addEventListener('resize', resize);
 resize(); paint(0); requestAnimationFrame(frame);
