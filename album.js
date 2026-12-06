@@ -5,6 +5,8 @@ const canvas = document.querySelector('#lights');
 const ctx = canvas.getContext('2d');
 const dustCanvas = document.createElement('canvas');
 const dustContext = dustCanvas.getContext('2d');
+const snowCanvas = document.querySelector('#snow');
+const snowContext = snowCanvas.getContext('2d');
 const ornaments = document.querySelector('#ornaments');
 const viewer = document.querySelector('#viewer');
 const full = document.querySelector('#full');
@@ -13,6 +15,21 @@ const TAU = Math.PI * 2;
 const limit = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
 const folderPath = (folder, i) => folder + '/' + String(i + 1).padStart(2, '0') + '.jpg';
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let snowEnabled = !reduceMotion.matches;
+let lightsEnabled = true;
+const snowButton = document.querySelector('#snow-toggle');
+snowButton.setAttribute('aria-pressed', String(snowEnabled));
+snowCanvas.hidden = !snowEnabled;
+snowButton.onclick = () => {
+  snowEnabled = !snowEnabled;
+  snowCanvas.hidden = !snowEnabled;
+  snowButton.setAttribute('aria-pressed', String(snowEnabled));
+};
+document.querySelector('#lights-toggle').onclick = e => {
+  lightsEnabled = !lightsEnabled;
+  scene.classList.toggle('lights-off', !lightsEnabled);
+  e.currentTarget.setAttribute('aria-pressed', String(lightsEnabled));
+};
 let yaw = 0.22, pitch = 0.12, zoom = 1;
 let width, height, unit, centerY, selected = 0;
 let drag = null;
@@ -53,6 +70,59 @@ rings.forEach((n, level) => {
   }
 });
 
+const bulbColors = [
+  ['#fff5ca', '#edbf64', '#af7735', '#f6cd8666'],
+  ['#effff7', '#9bdec4', '#3e9d80', '#9bead866'],
+  ['#fff3f2', '#efb6c0', '#b66a87', '#f7b3cb66'],
+  ['#ffffff', '#d8e6ed', '#89a5b4', '#d8f3ff66']
+];
+const lightOrnaments = Array.from({length: 28}, (_, i) => {
+  const tier = Math.floor(i / 4);
+  const angle = (i % 4) * TAU / 4 + tier * .73 + .38;
+  const element = document.createElement('span');
+  element.className = 'tree-bulb';
+  element.setAttribute('aria-hidden', 'true');
+  const [highlight, color, shade, glow] = bulbColors[i % bulbColors.length];
+  element.style.setProperty('--bulb-highlight', highlight);
+  element.style.setProperty('--bulb-color', color);
+  element.style.setProperty('--bulb-shade', shade);
+  element.style.setProperty('--bulb-glow', glow);
+  element.style.setProperty('--bulb-delay', -(i % 9) * .41 + 's');
+  ornaments.append(element);
+  return {element, p: cone(3.30 - tier * .432, -2.96 + tier * .86, angle), size: .235 - tier * .009, depthOrder: null};
+});
+// A small cached glow sprite keeps snow rendering inexpensive on phones.
+const snowSprite = document.createElement('canvas');
+snowSprite.width = snowSprite.height = 32;
+const snowSpriteContext = snowSprite.getContext('2d');
+const snowGlow = snowSpriteContext.createRadialGradient(16,16,0,16,16,16);
+snowGlow.addColorStop(0, 'rgba(255,255,255,.95)');
+snowGlow.addColorStop(.24, 'rgba(242,250,255,.86)');
+snowGlow.addColorStop(.48, 'rgba(226,242,255,.34)');
+snowGlow.addColorStop(1, 'rgba(226,242,255,0)');
+snowSpriteContext.fillStyle = snowGlow;
+snowSpriteContext.fillRect(0,0,32,32);
+const snowflakes = Array.from({length: 140}, (_, i) => ({
+  x: (i * .618034 + .13) % 1,
+  y: (i * .754878 + .28) % 1,
+  depth: .2 + (i % 7) / 8,
+  phase: i * 2.41
+}));
+function drawSnow(time) {
+  snowContext.clearRect(0,0,width,height);
+  const seconds = time / 1000;
+  const count = width <= 570 ? 76 : snowflakes.length;
+  for(let i = 0; i < count; i++) {
+    const flake = snowflakes[i];
+    const radius = .75 + flake.depth * 2.8;
+    const drift = seconds * (4 + flake.depth * 8) + Math.sin(seconds * .45 + flake.phase) * 16;
+    const x = ((flake.x * width + drift) % (width + 40)) - 20;
+    const y = ((flake.y * height + seconds * (14 + flake.depth * 33)) % (height + 40)) - 20;
+    const size = radius * 5;
+    snowContext.drawImage(snowSprite,x-size/2,y-size/2,size,size);
+  }
+}
+
 // All tree elements share the same camera transform and perspective.
 let sinYaw, cosYaw, sinPitch, cosPitch;
 function project(p) {
@@ -72,6 +142,8 @@ function resize() {
   const ratio = Math.min(devicePixelRatio || 1, maxRatio);
   canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  snowCanvas.width = canvas.width; snowCanvas.height = canvas.height;
+  snowContext.setTransform(ratio, 0, 0, ratio, 0, 0);
   dustCanvas.width = canvas.width; dustCanvas.height = canvas.height;
   dustContext.setTransform(ratio, 0, 0, ratio, 0, 0);
   for (const d of dust) {
@@ -84,6 +156,9 @@ function resize() {
     button.style.width = unit * size + 'px';
     button.style.height = unit * size * 1.06 + 'px';
     button.style.setProperty('--edge', Math.max(1, unit * size * 0.042) + 'px');
+  });
+  lightOrnaments.forEach(({element,size}) => {
+    element.style.width = element.style.height = unit * size + 'px';
   });
 }
 
@@ -120,7 +195,7 @@ function paint(time) {
   ctx.strokeStyle = 'rgba(209,175,105,.63)'; ctx.beginPath();
   garland.forEach((p,i) => { const q = project(p); if(i) ctx.lineTo(q.x,q.y); else ctx.moveTo(q.x,q.y); });
   ctx.stroke();
-  bulbs.forEach((p,i) => {
+  if (lightsEnabled) bulbs.forEach((p,i) => {
     const q = project(p);
     const rad = Math.max(1,q.scale * 0.025);
     ctx.fillStyle = i % 4 === 0 ? '#fff6cb' : '#ecc17f';
@@ -129,6 +204,15 @@ function paint(time) {
     ctx.beginPath(); ctx.arc(q.x,q.y,rad*2.7,0,TAU); ctx.fill();
   });
   const top = project({x:0,y:3.50,z:0}); drawStar(top.x,top.y,top.scale*0.34);
+  for (const light of lightOrnaments) {
+    const q = project(light.p);
+    light.element.style.transform = 'translate3d(' + q.x + 'px,' + q.y + 'px,0) translate(-50%,-50%) scale(' + q.scale / unit + ')';
+    const depthOrder = Math.round(1000 + q.z * 120);
+    if (depthOrder !== light.depthOrder) {
+      light.element.style.zIndex = String(depthOrder);
+      light.depthOrder = depthOrder;
+    }
+  }
   for(const photo of photos) {
     const {p,button,angle,i,bounceAt} = photo;
     const q = project(p);
@@ -152,6 +236,7 @@ function paint(time) {
       photo.opacity = opacity;
     }
   }
+  if (snowEnabled) drawSnow(time);
 }
 
 function bouncePhoto(i) {

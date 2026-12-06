@@ -5,13 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>信君粥粥 · 照片圣诞树</title>
   <link rel="preload" as="image" href="thumbs-atlas.jpg">
-  <link rel="stylesheet" href="album.css?v=atlas1">
-  <script defer src="album.js?v=fps60"></script>
+  <link rel="stylesheet" href="album.css?v=snow1">
+  <script defer src="album.js?v=snow1"></script>
 </head>
 <body>
   <main id="scene" aria-label="三维照片圣诞树">
     <canvas id="lights" aria-hidden="true"></canvas>
     <div id="ornaments"></div>
+    <canvas id="snow" aria-hidden="true"></canvas>
   </main>
   <header><span class="star" aria-hidden="true">✷</span><div><h1>信君粥粥的照片树</h1><p>微博相册 · 64 张照片</p></div></header>
   <footer>
@@ -20,6 +21,8 @@
       <button id="rotate" aria-pressed="true">暂停旋转</button>
       <button id="bounce">一起 Q 弹</button>
       <button id="view-photo">查看照片</button>
+      <button id="snow-toggle" aria-pressed="true">❄ 飘雪</button>
+      <button id="lights-toggle" aria-pressed="true">灯泡</button>
       <span class="divider"></span>
       <button id="smaller" aria-label="缩小">−</button><button id="reset">复位</button><button id="larger" aria-label="放大">＋</button>
       <span class="divider"></span>
