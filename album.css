@@ -7,15 +7,7 @@ body { margin: 0; background: #061713; overflow: hidden }
 canvas, #ornaments { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
 #snow { z-index: 2000 }
 #ribbon-glow { z-index: 1700 }
-.tree-bulb { position: absolute; left: 0; top: 0; pointer-events: none; border-radius: 50%;
-  background: radial-gradient(circle at 30% 24%, #fffef4 0%, var(--bulb-highlight) 20%, var(--bulb-color) 62%, var(--bulb-shade) 100%);
-  box-shadow: 0 0 5px #fffce9dd, 0 0 15px var(--bulb-glow), 0 0 32px var(--bulb-glow), inset -2px -3px 4px #0002;
-  will-change: transform; animation: bulb-shimmer 3.6s ease-in-out infinite alternate; animation-delay: var(--bulb-delay) }
-.tree-bulb::before { content: ""; position: absolute; left: 40%; top: -14%; width: 20%; height: 18%; background: #c6a66a; border-radius: 2px 2px 0 0 }
-.tree-bulb::after { content: ""; position: absolute; left: 48%; top: -42%; width: 4%; height: 30%; background: #d1b47c }
-.lights-off .tree-bulb { visibility: hidden }
-@keyframes bulb-shimmer { from { opacity: .88 } to { opacity: 1 } }
-@media(prefers-reduced-motion: reduce) { .tree-bulb { animation: none } }
+.lights-off #ribbon-glow { visibility:hidden }
 header, footer { position: fixed; z-index: 3; pointer-events: none }
 header { top: clamp(18px,4vh,45px); left: clamp(20px,4vw,68px); display: flex; align-items: center; gap: 13px }
 .star { color: var(--accent, #f5cf81); font-size: 38px; line-height: 1 }

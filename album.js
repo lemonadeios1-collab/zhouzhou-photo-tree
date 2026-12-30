@@ -13,6 +13,7 @@ const ornaments = document.querySelector('#ornaments');
 const viewer = document.querySelector('#viewer');
 const full = document.querySelector('#full');
 const count = document.querySelector('#count');
+const bgm = document.querySelector('#bgm');
 const TAU = Math.PI * 2;
 const limit = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
 const photoVersion = '5ac4fb9b9c';
@@ -74,7 +75,7 @@ rings.forEach((n, level) => {
 
 // Palette colors and dual halo motion adapted from chong1113/mochi-tree (MIT).
 const palettes = [
-  {name:'祖母绿香槟', skyTop:'#040712',skyMid:'#0a1824',accent:'#ffdf7d',secondary:'#2ce09b',star:'#fff6c4',emissive:'#ffcf54',jewels:['#ffdf7d','#72ebba','#f4937a','#fff7eb']},
+  {name:'祖母绿香槟', skyTop:'#040712',skyMid:'#0a1824',accent:'#ffdf7d',secondary:'#2ce09b',star:'#fff6c4',emissive:'#ffcf78',jewels:['#ffb654','#ffe49a','#83ebc7','#ffcf80']},
   {name:'棱镜极光',skyTop:'#05061a',skyMid:'#121538',accent:'#6ee2ff',secondary:'#a366ff',star:'#f0f9ff',emissive:'#818cf8',jewels:['#38bdf8','#c084fc','#ff6ea8','#2dd4bf']},
   {name:'绯红鎏金',skyTop:'#10050b',skyMid:'#230c18',accent:'#fbd271',secondary:'#e63956',star:'#fff3cc',emissive:'#f5b841',jewels:['#fbd271','#ff5c77','#f49368','#fff3df']},
   {name:'樱花粉钻',skyTop:'#0f091a',skyMid:'#211532',accent:'#ffa8cb',secondary:'#b598ff',star:'#fff5fa',emissive:'#f9a8d4',jewels:['#f472b6','#c084fc','#fde68a','#ffffff']},
@@ -83,7 +84,7 @@ const palettes = [
 ];
 let paletteIndex = 0;
 let palette = palettes[0];
-let bulbSprite, starHaloSprite;
+let lampSprites, starHaloSprite;
 function makeGlowSprite(color) {
   const sprite = document.createElement('canvas');
   sprite.width = sprite.height = 128;
@@ -98,16 +99,25 @@ function makeGlowSprite(color) {
   return sprite;
 }
 const whiteGlowSprite = makeGlowSprite('#fff8e7');
-const lightOrnaments = Array.from({length: 28}, (_, i) => {
-  const tier = Math.floor(i / 4);
-  const angle = (i % 4) * TAU / 4 + tier * .73 + .38;
-  const element = document.createElement('span');
-  element.className = 'tree-bulb';
-  element.setAttribute('aria-hidden', 'true');
-  element.style.setProperty('--bulb-delay', -(i % 9) * .41 + 's');
-  ornaments.append(element);
-  return {element, p: cone(3.30 - tier * .432, -2.96 + tier * .86, angle), size: .235 - tier * .009, depthOrder: null};
-});
+// Cache the glass bead, its coloured rim and halo together. The pulse only
+// changes the opacity and destination size of this image, even when zoomed.
+function makeLamp(color) {
+  const lamp = document.createElement('canvas');
+  lamp.width = lamp.height = 128;
+  const c = lamp.getContext('2d');
+  const g = c.createRadialGradient(64,64,0,64,64,64);
+  g.addColorStop(0,'#fffefa');
+  g.addColorStop(.09,'#fffdeb');
+  g.addColorStop(.17,color);
+  g.addColorStop(.19,'#fffae1');
+  g.addColorStop(.21,color+'c8');
+  g.addColorStop(.36,color+'72');
+  g.addColorStop(.65,color+'20');
+  g.addColorStop(1,color+'00');
+  c.fillStyle = g;
+  c.fillRect(0,0,128,128);
+  return lamp;
+}
 const paletteDock = document.querySelector('#palette-dock');
 let paletteTimer = null;
 const paletteButtons = palettes.map((colors, i) => {
@@ -150,14 +160,7 @@ function applyPalette(index) {
   scene.style.setProperty('--aurora-b',palette.secondary + '32');
   document.documentElement.style.setProperty('--accent',palette.accent);
   paletteButtons.forEach((button,i) => button.setAttribute('aria-pressed',String(i === index)));
-  lightOrnaments.forEach(({element},i) => {
-    const color = palette.jewels[i % palette.jewels.length];
-    element.style.setProperty('--bulb-highlight','#fffef5');
-    element.style.setProperty('--bulb-color',color);
-    element.style.setProperty('--bulb-shade',color);
-    element.style.setProperty('--bulb-glow',color + 'b8');
-  });
-  bulbSprite = makeGlowSprite(palette.accent);
+  lampSprites = palette.jewels.map(makeLamp);
   starHaloSprite = makeGlowSprite(palette.emissive);
 }
 applyPalette(0);
@@ -231,56 +234,145 @@ function resize() {
     button.style.height = unit * size * 1.06 + 'px';
     button.style.setProperty('--edge', Math.max(1, unit * size * 0.042) + 'px');
   });
-  lightOrnaments.forEach(({element,size}) => {
-    element.style.width = element.style.height = unit * size + 'px';
-  });
 }
 
-const garland = [], bulbs = [];
-for (let i = 0; i <= 240; i++) {
-  const t = i / 240;
-  const p = cone(3.30 * (1 - t) + 0.06, -3.13 + t * 6.40, t * TAU * 7.35);
-  garland.push(p);
-  if (i % 2 === 0) bulbs.push(p);
+// Each scallop hangs just under one photo. Its end bulbs sit between frames.
+const strings = rings.map((n,level) => {
+  const radius = 3.17 - level * .432;
+  const y = -2.67 + level * .86;
+  const size = .99 - level * .038;
+  const offset = level % 2 ? 0 : -Math.PI / n;
+  const points = [];
+  for (let j = 0; j <= n * 8; j++) {
+    const span = j / 8;
+    const dip = Math.sin(Math.PI * span);
+    const angle = offset + TAU * span / n;
+    const p = cone(radius + .075, y - size * (.325 + (level === 0 ? .245 : .19) * dip), angle);
+    points.push({p, phase:(Math.floor(span) + 3 * level) % 4,
+      color:(Math.floor(span) + level * 2) % 4, size});
+  }
+  return points;
+});
+
+// The 35.2 s music-box loop contains 64 beats. Keep the four groups moving
+// when sound is off, then ease back into phase without jumping on playback.
+const beatMs = 550;
+let lightOffset = 0;
+function lightBeat(time) {
+  if (reduceMotion.matches) return 0;
+  const beat = time / beatMs;
+  if (!bgm.paused && bgm.readyState >= 2) {
+    const difference = bgm.currentTime * 1000 / beatMs - beat - lightOffset;
+    const error = difference - 4 * Math.round(difference / 4);
+    lightOffset += limit(error * .08, -.014, .014);
+  }
+  return beat + lightOffset;
+}
+function drawStrings(time) {
+  const beat = lightBeat(time);
+  const front = ribbonContext;
+  const scale = unit * zoom;
+  const pulse = [0,1,2,3].map(phase => {
+    if (reduceMotion.matches) return .58;
+    const wave = .5 + .5 * Math.cos((beat - phase) * Math.PI / 2);
+    return wave ** 3;
+  });
+  ctx.save();
+  front.save();
+  ctx.beginPath();
+  front.beginPath();
+  for (const string of strings) {
+    let lastFront = false;
+    for (let j = 0; j < string.length; j++) {
+      const node = string[j];
+      const q = project(node.p);
+      const near = q.z > 0;
+      if (j === 0) ctx.moveTo(q.x,q.y);
+      else ctx.lineTo(q.x,q.y);
+      if (near && lastFront) front.lineTo(q.x,q.y);
+      else if (near) front.moveTo(q.x,q.y);
+      lastFront = near;
+      if (j % 2 === 0) node.screen = q;
+    }
+  }
+  for (const c of [ctx,front]) {
+    c.lineJoin = 'round';
+    c.strokeStyle = palette.emissive + (c === front ? '30' : '38');
+    c.lineWidth = Math.max(2,scale * .068);
+    c.stroke();
+    c.strokeStyle = palette.accent + (c === front ? 'be' : '91');
+    c.lineWidth = Math.max(.8,scale * .014);
+    c.stroke();
+  }
+  for (let level=0; level<strings.length; level++) {
+    const string = strings[level];
+    for (let j=0; j<string.length-1; j+=2) {
+      const {screen:q,phase,color,size} = string[j];
+      const c = q.z > 0 ? front : ctx;
+      const strong = j % 8 === 0;
+      const pearl = j % 8 === 4;
+      const glow = pulse[phase] + (pulse[(phase+1)%4]-pulse[phase]) * (j%8) / 8;
+      const intensity = glow * (1 - level * .075) + level * .034;
+      const diameter = q.scale * size * (strong ? .77 : pearl ? .44 : .235) * (.83 + .43 * intensity);
+      c.globalAlpha = (q.z > 0 ? 1 : .58) * (.5 + .5 * intensity);
+      const sprite = strong ? lampSprites[color] : pearl ? lampSprites[1] : whiteGlowSprite;
+      c.drawImage(sprite,q.x-diameter/2,q.y-diameter/2,diameter,diameter);
+      if (strong && q.z > 0 && intensity > .53) {
+        const light = diameter * .79;
+        c.globalAlpha = (intensity-.53)*1.5;
+        c.drawImage(whiteGlowSprite,q.x-light/2,q.y-light*.045,light,light*.09);
+        c.drawImage(whiteGlowSprite,q.x-light*.045,q.y-light/2,light*.09,light);
+      }
+    }
+  }
+  ctx.restore();
+  front.restore();
 }
 const dust = Array.from({length: 100}, (_, i) => ({
   x: ((i * 0.618034 + 0.12) % 1), y: ((i * 0.754878 + 0.31) % 1),
   radius: 0.48 + (i % 4) * 0.32
 }));
 function drawStar(x,y,r,time) {
-  const seconds = reduceMotion.matches ? 0 : time / 1000;
+  const seconds = reduceMotion.matches || !lightsEnabled ? 0 : time / 1000;
   ctx.save(); ctx.translate(x,y);
-  const pulse = 1 + Math.sin(seconds * 3.4) * .06;
-  ctx.globalAlpha = .40;
-  ctx.drawImage(starHaloSprite,-r*4*pulse,-r*4*pulse,r*8*pulse,r*8*pulse);
-  ctx.globalAlpha = .68;
-  ctx.drawImage(whiteGlowSprite,-r*4.8,-r*.34,r*9.6,r*.68);
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = palette.accent; ctx.lineWidth = Math.max(.8,r*.028);
-  ctx.shadowBlur = 8; ctx.shadowColor = palette.emissive;
+  const breath = Math.sin(seconds * .86);
+  if (lightsEnabled) {
+    const aura = r * (5.6 + .18 * breath);
+    ctx.globalAlpha = .24 + .025 * breath;
+    ctx.drawImage(starHaloSprite,-aura,-aura,aura*2,aura*2);
+    ctx.globalAlpha = .21;
+    ctx.drawImage(whiteGlowSprite,-r*3.8,-r*.47,r*7.6,r*.94);
+  }
+  ctx.globalAlpha = lightsEnabled ? .62 : .2;
+  ctx.strokeStyle = palette.accent; ctx.lineWidth = Math.max(.75,r*.023);
   ctx.beginPath();
-  ctx.ellipse(0,0,r*1.43,r*(.76+Math.sin(seconds*.9)*.30),seconds*.48,0,TAU);
+  ctx.ellipse(0,0,r*1.43,r*(.83+Math.sin(seconds*.42)*.18),seconds*.21,0,TAU);
   ctx.stroke();
   ctx.strokeStyle = '#fff9e8';
   ctx.beginPath();
-  ctx.ellipse(0,0,r*1.17,r*.72,-seconds*.68+.7,0,TAU);
+  ctx.ellipse(0,0,r*1.17,r*.72,-seconds*.27+.7,0,TAU);
   ctx.stroke();
-  ctx.shadowBlur = 0;
-  const halfWidth = r * (.76 + Math.cos(seconds*.78)*.14);
-  const vertices = [[0,-r*1.40],[halfWidth,0],[0,r*1.40],[-halfWidth,0]];
-  const facets = ['#fffffa',palette.star,'#d8dcd8','#fffdf4'];
-  for (let i=0;i<4;i++) {
-    const a=vertices[i], b=vertices[(i+1)%4];
+  ctx.globalAlpha = lightsEnabled ? .91 : .65;
+  const halfWidth = r * (.96 + Math.cos(seconds*.46)*.06);
+  const k = r*.34;
+  const vertices = [[0,-r*1.32],[k,-k],[halfWidth,0],[k,k],[0,r*1.32],[-k,k],[-halfWidth,0],[-k,-k]];
+  const facets = [palette.star,'#fffef6',palette.star,palette.accent+'bd',palette.star,'#fffef8',palette.star,'#fffef8'];
+  for (let i=0;i<8;i++) {
+    const a=vertices[i], b=vertices[(i+1)%8];
     ctx.fillStyle=facets[i];
     ctx.beginPath(); ctx.moveTo(r*.03,-r*.04); ctx.lineTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.closePath(); ctx.fill();
   }
+  if (lightsEnabled) {
+    ctx.globalAlpha = .46 + .04*breath;
+    ctx.drawImage(whiteGlowSprite,-r*1.35,-r*1.35,r*2.7,r*2.7);
+  }
   // Glitter trails descend from the star into the top of the tree.
-  for (let i=0;i<32;i++) {
-    const progress=(i*.618034+seconds*.36)%1;
-    const sx=Math.sin(i*2.41+seconds)*r*(.10+progress*.34);
-    const sy=r*(1.45+progress*1.65);
-    const size=r*(.10+(i%3)*.025);
-    ctx.globalAlpha=(1-progress)*.9;
+  for (let i=0;lightsEnabled && i<20;i++) {
+    const progress=(i*.618034+seconds*.20)%1;
+    const sx=Math.sin(i*2.41+seconds*.6)*r*(.14+progress*.66);
+    const sy=r*(1.15+progress*1.35);
+    const size=r*(.11+(i%3)*.036);
+    ctx.globalAlpha=Math.sin(Math.PI*progress)*.68;
     ctx.drawImage(whiteGlowSprite,sx-size/2,sy-size/2,size,size);
   }
   ctx.restore();
@@ -290,61 +382,18 @@ function paint(time) {
   sinPitch = Math.sin(pitch); cosPitch = Math.cos(pitch);
   ctx.clearRect(0,0,width,height);
   ctx.drawImage(dustCanvas, 0, 0, width, height);
-  ctx.beginPath();
-  garland.forEach((p,i) => { const q = project(p); if(i) ctx.lineTo(q.x,q.y); else ctx.moveTo(q.x,q.y); });
-  ctx.lineWidth = Math.max(4,unit * zoom * .13);
-  ctx.strokeStyle = palette.accent + '20';
-  ctx.stroke();
-  ctx.lineWidth = Math.max(2,unit * zoom * .052);
-  ctx.strokeStyle = palette.accent + '88';
-  ctx.stroke();
-  ctx.lineWidth = Math.max(1,unit * zoom * .018);
-  ctx.strokeStyle = '#fff9dfee';
-  ctx.stroke();
   ribbonContext.clearRect(0,0,width,height);
   if (lightsEnabled) {
+    const base = project({x:0,y:-3.16,z:0});
+    const spread = base.scale * 4.25;
+    ctx.globalAlpha = .17;
+    ctx.drawImage(starHaloSprite,base.x-spread,base.y-spread*.34,spread*2,spread*.68);
+    ctx.globalAlpha = 1;
+    drawStrings(time);
     ribbonContext.beginPath();
-    let connected = false;
-    for (const point of garland) {
-      const q = project(point);
-      if (q.z <= 0) { connected = false; continue; }
-      if (connected) ribbonContext.lineTo(q.x,q.y);
-      else ribbonContext.moveTo(q.x,q.y);
-      connected = true;
-    }
-    ribbonContext.lineWidth = Math.max(4,unit * zoom * .10);
-    ribbonContext.strokeStyle = palette.accent + '28';
-    ribbonContext.stroke();
-    ribbonContext.lineWidth = Math.max(2,unit * zoom * .040);
-    ribbonContext.strokeStyle = palette.accent + '99';
-    ribbonContext.stroke();
-    ribbonContext.lineWidth = Math.max(.8,unit * zoom * .014);
-    ribbonContext.strokeStyle = '#fffdf4d9';
-    ribbonContext.stroke();
-    for (const point of bulbs) {
-      const q = project(point);
-      if (q.z <= 0) continue;
-      const size = Math.max(8,q.scale * .22);
-      ribbonContext.drawImage(bulbSprite,q.x-size/2,q.y-size/2,size,size);
-    }
   }
-  if (lightsEnabled) bulbs.forEach((p,i) => {
-    const q = project(p);
-    const size = Math.max(9,q.scale * .28);
-    ctx.globalAlpha = reduceMotion.matches ? .9 : .88 + Math.sin(time*.0017+i*.5)*.12;
-    ctx.drawImage(i%4 === 0 ? whiteGlowSprite : bulbSprite,q.x-size/2,q.y-size/2,size,size);
-  });
-  ctx.globalAlpha = 1;
-  const top = project({x:0,y:3.50,z:0}); drawStar(top.x,top.y,top.scale*.44,time);
-  for (const light of lightOrnaments) {
-    const q = project(light.p);
-    light.element.style.transform = 'translate3d(' + q.x + 'px,' + q.y + 'px,0) translate(-50%,-50%) scale(' + q.scale / unit + ')';
-    const depthOrder = Math.round(1000 + q.z * 120);
-    if (depthOrder !== light.depthOrder) {
-      light.element.style.zIndex = String(depthOrder);
-      light.depthOrder = depthOrder;
-    }
-  }
+  const top = project({x:0,y:3.50,z:0});
+  drawStar(top.x,top.y,top.scale*.44,time);
   for(const photo of photos) {
     const {p,button,angle,i,bounceAt} = photo;
     const q = project(p);
@@ -356,6 +405,13 @@ function paint(time) {
     const hop = !reduceMotion.matches && age >= 0 && age < 1.5
       ? Math.max(0, Math.sin(age * 9)) * Math.exp(-4 * age) * q.scale * .36 : 0;
     const tilt = Math.sin(angle + yaw) * 9 + (reduceMotion.matches ? 0 : 1.2 * Math.sin(time * .0008 + i) + spring * 12);
+    // Dim light strands crossing the middle of a portrait during rotation.
+    if (lightsEnabled) {
+      const w = photo.size*q.scale*(.70+.30*Math.abs(facing))*(1+squish);
+      const h = photo.size*q.scale/(1+squish);
+      ribbonContext.moveTo(q.x + w*.39,q.y-hop-h*.056);
+      ribbonContext.ellipse(q.x,q.y-hop-h*.056,w*.39,h*.335,0,0,TAU);
+    }
     button.style.transform = 'translate3d(' + q.x + 'px,' + (q.y-hop) + 'px,0) translate(-50%,-50%) rotate(' + tilt + 'deg) scale(' + (scale * (.70 + .30 * Math.abs(facing)) * (1+squish)) + ',' + (scale / (1+squish)) + ')';
     const depthOrder = Math.round(1000 + q.z * 120);
     if (depthOrder !== photo.depthOrder) {
@@ -367,6 +423,13 @@ function paint(time) {
       button.style.opacity = String(opacity);
       photo.opacity = opacity;
     }
+  }
+  if (lightsEnabled) {
+    ribbonContext.save();
+    ribbonContext.globalCompositeOperation = 'destination-out';
+    ribbonContext.globalAlpha = .83;
+    ribbonContext.fill();
+    ribbonContext.restore();
   }
   if (snowEnabled) drawSnow(time);
 }
@@ -510,7 +573,6 @@ resize(); paint(0); requestAnimationFrame(frame);
 
 // Play the bundled music-box recording.
 const musicButton = document.querySelector('#music');
-const bgm = document.querySelector('#bgm');
 bgm.volume = 0.55;
 let musicRequested = false;
 let userMutedMusic = false;
