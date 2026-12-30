@@ -17,13 +17,46 @@ const photoVersion = '5ac4fb9b9c';
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const coarseQuery = matchMedia('(pointer: coarse)');
 let isTouch = coarseQuery.matches;
-const lowPowerHint = isTouch && (
-  (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ||
-  (navigator.deviceMemory && navigator.deviceMemory <= 4)
-);
 
-// Adaptive quality tier: 0 = full, 1 = mobile-balanced, 2 = ultra-light
-let qualityTier = lowPowerHint ? 1 : 0;
+// Resolution presets: hd (高清, default 2x Retina) / ultra (超清, up to 3x) / smooth (流畅, 1.25x)
+const qualityModes = [
+  { key: 'hd',     label: '高清', dprCap: 2,    smooth: 'high',   flares: true,  skipBackMini: true,  skipFrontMini: false, mobileSnow: 64, desktopSnow: 120, mobileGlitter: 16, desktopGlitter: 20, wireHalo: true },
+  { key: 'ultra',  label: '超清', dprCap: 3,    smooth: 'high',   flares: true,  skipBackMini: false, skipFrontMini: false, mobileSnow: 88, desktopSnow: 140, mobileGlitter: 20, desktopGlitter: 20, wireHalo: true },
+  { key: 'smooth', label: '流畅', dprCap: 1.25, smooth: 'medium', flares: false, skipBackMini: true,  skipFrontMini: true,  mobileSnow: 34, desktopSnow: 64,  mobileGlitter: 10, desktopGlitter: 14, wireHalo: false }
+];
+const qualityStorageKey = 'photo-tree-quality';
+let qualityIndex = 0;
+let manualQuality = false;
+try {
+  const saved = localStorage.getItem(qualityStorageKey);
+  const found = qualityModes.findIndex(m => m.key === saved);
+  if (found >= 0) {
+    qualityIndex = found;
+    manualQuality = true;
+  }
+} catch (_) {}
+let qualityMode = qualityModes[qualityIndex];
+const qualityButton = document.querySelector('#quality');
+const qualityLabel = document.querySelector('#quality-label');
+function updateQualityButton() {
+  if (!qualityButton || !qualityLabel) return;
+  qualityLabel.textContent = qualityMode.label;
+  const eff = Math.min(devicePixelRatio || 1, qualityMode.dprCap).toFixed(2).replace(/\.?0+$/, '');
+  qualityButton.title = '当前分辨率：' + qualityMode.label + ' (' + eff + 'x)，点击切换 高清 / 超清 / 流畅';
+  qualityButton.setAttribute('aria-label', '切换画质分辨率，当前：' + qualityMode.label);
+}
+if (qualityButton) {
+  qualityButton.onclick = () => {
+    qualityIndex = (qualityIndex + 1) % qualityModes.length;
+    qualityMode = qualityModes[qualityIndex];
+    manualQuality = true;
+    try { localStorage.setItem(qualityStorageKey, qualityMode.key); } catch (_) {}
+    applyCanvasScale();
+    updateQualityButton();
+    if (!rafId) paint(performance.now());
+  };
+}
+updateQualityButton();
 let snowEnabled = !reduceMotion.matches;
 let lightsEnabled = true;
 
@@ -135,8 +168,8 @@ const palettes = [
   {name:'京都落日',skyTop:'#100906',skyMid:'#24150e',accent:'#ffe57f',secondary:'#e65c35',star:'#fff7d6',emissive:'#f59e0b',jewels:['#fb923c','#facc15','#4ade80','#fff5e0']}
 ];
 
-const glowSpriteSize = isTouch ? 64 : 96;
-const haloSpriteSize = isTouch ? 96 : 128;
+const glowSpriteSize = 96;
+const haloSpriteSize = 128;
 
 function makeGlowSprite(color, size) {
   const sprite = document.createElement('canvas');
@@ -239,11 +272,8 @@ function applyPalette(index) {
 applyPalette(0);
 
 // Pre-bake Polaroid frame + shadow + top hanger once into an offscreen card atlas
-// so every frame draws 64 cards in 64 drawImage calls with zero DOM mutations.
-const useCompactCards = isTouch || Math.min(screen.width || 0, screen.height || 0) <= 570;
-const cardMetrics = useCompactCards
-  ? { cardW: 120, cardH: 127, padL: 12, padR: 14, padT: 20, padB: 16 }
-  : { cardW: 176, cardH: 187, padL: 18, padR: 20, padT: 28, padB: 22 };
+// at crisp Retina resolution (1776x1968, safely under the 2048px mobile GPU cap).
+const cardMetrics = { cardW: 192, cardH: 204, padL: 14, padR: 16, padT: 24, padB: 18 };
 cardMetrics.cellW = cardMetrics.cardW + cardMetrics.padL + cardMetrics.padR;
 cardMetrics.cellH = cardMetrics.cardH + cardMetrics.padT + cardMetrics.padB;
 cardMetrics.anchorX = cardMetrics.padL + cardMetrics.cardW / 2;
@@ -304,6 +334,8 @@ function bakeCardAtlas(img) {
   atlas.width = cellW * 8;
   atlas.height = cellH * 8;
   const c = atlas.getContext('2d');
+  c.imageSmoothingEnabled = true;
+  c.imageSmoothingQuality = 'high';
   const tileW = img.naturalWidth / 8;
   const tileH = img.naturalHeight / 8;
   const bleed = 0.6;
@@ -323,17 +355,10 @@ function bakeCardAtlas(img) {
 }
 
 function loadPhotoAtlas() {
-  const smallScreen = matchMedia('(max-width: 570px)').matches;
-  const candidates = smallScreen
-    ? [
-        'thumbs-atlas-sm.webp?v=' + photoVersion,
-        'thumbs-atlas-sm.jpg?v=' + photoVersion,
-        'thumbs-atlas.jpg?v=' + photoVersion
-      ]
-    : [
-        'thumbs-atlas.webp?v=' + photoVersion,
-        'thumbs-atlas.jpg?v=' + photoVersion
-      ];
+  const candidates = [
+    'thumbs-atlas.webp?v=hd2',
+    'thumbs-atlas.jpg?v=' + photoVersion
+  ];
   let idx = 0;
   const tryNext = () => {
     if (idx >= candidates.length) return;
@@ -373,7 +398,7 @@ snowGlow.addColorStop(1, 'rgba(226,242,255,0)');
 snowSpriteContext.fillStyle = snowGlow;
 snowSpriteContext.fillRect(0, 0, 28, 28);
 
-const snowflakes = Array.from({ length: 120 }, (_, i) => ({
+const snowflakes = Array.from({ length: 140 }, (_, i) => ({
   x: (i * 0.618034 + 0.13) % 1,
   y: (i * 0.754878 + 0.28) % 1,
   depth: 0.2 + (i % 7) / 8,
@@ -383,9 +408,7 @@ const snowflakes = Array.from({ length: 120 }, (_, i) => ({
 function drawSnow(time) {
   const seconds = time * 0.001;
   const mobile = width <= 570 || isTouch;
-  const total = mobile
-    ? (qualityTier === 0 ? 58 : qualityTier === 1 ? 36 : 20)
-    : (qualityTier === 0 ? 120 : qualityTier === 1 ? 76 : 42);
+  const total = mobile ? qualityMode.mobileSnow : qualityMode.desktopSnow;
   const spanX = width + 40;
   const spanY = height + 40;
   ctx.globalAlpha = 1;
@@ -444,8 +467,7 @@ const topProj = { sx: 0, sy: 0, sz: 0, ss: 0 };
 
 function getTargetRatio() {
   const raw = devicePixelRatio || 1;
-  const caps = isTouch ? [1.5, 1.15, 0.9] : [2, 1.5, 1];
-  return Math.min(raw, caps[qualityTier]);
+  return Math.min(raw, qualityMode.dprCap);
 }
 
 function applyCanvasScale() {
@@ -457,8 +479,11 @@ function applyCanvasScale() {
     ratio = nextRatio;
     stage.width = nextW;
     stage.height = nextH;
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   }
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = qualityMode.smooth;
+  updateQualityButton();
 }
 
 let lastDustW = 0, lastDustH = 0;
@@ -566,7 +591,7 @@ function drawStar(x, y, r, time) {
   if (lightsEnabled) {
     ctx.globalAlpha = 0.46 + 0.04 * breath;
     ctx.drawImage(whiteGlowSprite, -r * 1.35, -r * 1.35, r * 2.7, r * 2.7);
-    const glitters = isTouch ? (qualityTier === 0 ? 14 : 8) : 20;
+    const glitters = isTouch ? qualityMode.mobileGlitter : qualityMode.desktopGlitter;
     for (let i = 0; i < glitters; i++) {
       const progress = (i * 0.618034 + seconds * 0.20) % 1;
       const sx = Math.sin(i * 2.41 + seconds * 0.6) * r * (0.14 + progress * 0.66);
@@ -655,9 +680,9 @@ function paint(time) {
   ctx.clearRect(0, 0, width, height);
 
   const scale = unit * zoom;
-  const allowFlares = qualityTier === 0;
-  const skipBackMini = isTouch || qualityTier > 0;
-  const skipFrontMini = qualityTier > 0;
+  const allowFlares = qualityMode.flares;
+  const skipBackMini = qualityMode.skipBackMini;
+  const skipFrontMini = qualityMode.skipFrontMini;
 
   // Project photos and classify into back / front queues.
   backPhotos.length = 0;
@@ -747,7 +772,7 @@ function paint(time) {
       }
     }
     ctx.lineJoin = isTouch ? 'bevel' : 'round';
-    if (qualityTier < 2) {
+    if (qualityMode.wireHalo) {
       ctx.strokeStyle = palette.emissive + '38';
       ctx.lineWidth = Math.max(2, scale * 0.068);
       ctx.stroke();
@@ -802,7 +827,7 @@ function paint(time) {
       }
     }
     ctx.lineJoin = isTouch ? 'bevel' : 'round';
-    if (qualityTier < 2) {
+    if (qualityMode.wireHalo) {
       ctx.strokeStyle = palette.emissive + '30';
       ctx.lineWidth = Math.max(2, scale * 0.068);
       ctx.stroke();
@@ -1156,13 +1181,15 @@ function frame(time) {
   const paintMs = performance.now() - t0;
   lastPaint = time;
 
-  // Auto-step quality down if frame rendering consistently exceeds budget.
-  if (qualityTier < 2 && elapsed > 0) {
+  // Auto-step down from default HD to Smooth only if the device genuinely lags
+  // below ~30 FPS and the user has not explicitly chosen a resolution preset.
+  if (!manualQuality && qualityMode.key === 'hd' && elapsed > 0) {
     emaPaintMs = emaPaintMs * 0.9 + paintMs * 0.1;
-    if (emaPaintMs > 12 || elapsed > 28) {
+    if (emaPaintMs > 16 || elapsed > 34) {
       slowCount++;
-      if (slowCount >= 40) {
-        qualityTier++;
+      if (slowCount >= 55) {
+        qualityIndex = 2; // smooth
+        qualityMode = qualityModes[qualityIndex];
         slowCount = 0;
         emaPaintMs = 6;
         applyCanvasScale();

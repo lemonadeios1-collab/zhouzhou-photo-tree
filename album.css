@@ -36,8 +36,21 @@ nav {
 }
 @media (hover: hover) and (pointer: fine) {
   nav { background: #0b211de0; backdrop-filter: blur(12px) }
-  nav button:hover, .viewer-foot button:hover, #close:hover { background: #ffffff18 }
+  nav button:hover, .viewer-foot button:hover, #close:hover, #quality:hover { background: #ffffff18 }
 }
+#quality {
+  position: fixed; z-index: 4;
+  top: max(clamp(18px,4vh,45px), calc(env(safe-area-inset-top) + 10px));
+  right: max(14px, env(safe-area-inset-right));
+  display: inline-flex; align-items: center; gap: 5px;
+  min-height: 34px; padding: 0 12px;
+  border: 1px solid #9caf9759; border-radius: 18px;
+  background: rgba(11, 33, 29, 0.88); color: #d5e0d5;
+  font-size: 13px; letter-spacing: .04em;
+  box-shadow: 0 4px 16px #0004;
+  contain: layout style;
+}
+#quality b { font-weight: 500; color: var(--accent, #f7d492) }
 nav button, .viewer-foot button, #close { background: transparent; border: 0; border-radius: 22px; min-width: 42px; min-height: 40px }
 nav button { font-size: 14px; padding: 0 13px }
 .divider { width: 1px; height: 16px; background: #d5c69a44; margin: 0 4px }
@@ -55,6 +68,7 @@ nav button[aria-pressed="true"] { color: var(--accent, #f7d492) }
 .palette-swatch[aria-pressed="true"] { outline: 2px solid var(--accent, #ffdf7d); outline-offset: 3px }
 #palette-auto { margin-top: 5px; color: #fff8e8; font-size: 19px; background: conic-gradient(#f4a6be,#ffe082,#72ebba,#818cf8,#f4a6be) }
 @media (max-width: 570px) {
+  #quality { right: max(8px, env(safe-area-inset-right)); min-height: 32px; padding: 0 10px; font-size: 12px }
   #palette-dock { top: max(calc(142px + env(safe-area-inset-top)), 30%); right: 8px; gap: 9px; padding: 9px 6px }
   .palette-swatch { width: 25px; height: 25px }
 }
@@ -98,5 +112,6 @@ output { color: #e0c48a; font-variant-numeric: tabular-nums }
   .viewer-head, .viewer-foot { padding: 0 10px }
   dialog { max-height: 96vh; max-height: 96dvh }
   #palette-dock { gap: 7px; right: max(8px,env(safe-area-inset-right)); padding: 8px 6px; top: 44% }
+  #quality { top: max(env(safe-area-inset-top), 10px); right: max(8px, env(safe-area-inset-right)); min-height: 28px; padding: 0 9px; font-size: 12px }
   .palette-swatch { width: 23px; height: 23px }
 }
