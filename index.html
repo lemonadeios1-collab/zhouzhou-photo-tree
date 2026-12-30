@@ -2,11 +2,22 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>信君粥粥 · 照片圣诞树</title>
-  <link rel="preload" as="image" href="thumbs-atlas.jpg">
-  <link rel="stylesheet" href="album.css?v=glow1">
-  <script defer src="album.js?v=glow1"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>冬日照片树 · 64 张照片</title>
+  <meta name="theme-color" content="#040712">
+  <link rel="icon" href="data:,">
+  <link rel="preload" as="image" href="thumbs-atlas.jpg?v=5ac4fb9b9c">
+  <link rel="stylesheet" href="album.css?v=5ac4fb9b9c">
+  <script defer src="album.js?v=5ac4fb9b9c"></script>
+  <noscript>
+    <style>
+      body { overflow:auto; padding:18px 10px; background:#061713 }
+      #scene, #palette-dock, footer, dialog { display:none }
+      header { position:static; margin:0 auto 20px; max-width:600px }
+      #pictures { display:block; max-width:600px; margin:auto }
+      #pictures img { display:block; width:100%; height:auto; margin:0 auto 12px; border-radius:8px }
+    </style>
+  </noscript>
 </head>
 <body>
   <main id="scene" aria-label="三维照片圣诞树">
@@ -16,9 +27,9 @@
     <canvas id="snow" aria-hidden="true"></canvas>
   </main>
   <aside id="palette-dock" aria-label="灯光配色"></aside>
-  <header><span class="star" aria-hidden="true">✷</span><div><h1>信君粥粥的照片树</h1><p>微博相册 · 64 张照片</p></div></header>
+  <header><span class="star" aria-hidden="true">✷</span><div><h1>冬日照片树</h1><p>64 张照片</p></div></header>
   <footer>
-    <span class="hint">拖拽旋转 · 滚轮缩放 · 单击 Q 弹 · 双击看大图</span>
+    <span class="hint"><span class="mouse">拖拽旋转 · 滚轮缩放 · 单击 Q 弹 · 双击看大图</span><span class="touch">拖动旋转 · 双指缩放 · 轻点 Q 弹 · 双击看大图</span></span>
     <nav aria-label="照片树控制">
       <button id="rotate" aria-pressed="true">暂停旋转</button>
       <button id="bounce">一起 Q 弹</button>
@@ -33,11 +44,79 @@
   </footer>
   <dialog id="viewer" aria-label="相册大图">
     <article>
-      <div class="viewer-head"><span>信君粥粥 <b> / </b> 微博相册</span><button id="close" aria-label="关闭大图">×</button></div>
-      <div class="image-frame"><img id="full" alt=""></div>
+      <div class="viewer-head"><span>冬日照片树<span class="touch"><b> / </b> 左右滑动翻页</span></span><button id="close" aria-label="关闭大图">×</button></div>
+      <div class="image-frame"><img id="full" alt="" draggable="false"></div>
       <div class="viewer-foot"><button id="previous">上一张</button><output id="count" aria-live="polite"></output><button id="next">下一张</button></div>
     </article>
   </dialog>
-  <audio id="bgm" src="music.wav" autoplay loop preload="auto"></audio>
+  <audio id="bgm" src="music.wav" autoplay loop preload="auto" playsinline></audio>
+  <noscript>
+    <section id="pictures" aria-label="照片集">
+      <img loading="lazy" width="914" height="1570" src="photos/01.jpg?v=5ac4fb9b9c" alt="第 1 张照片">
+      <img loading="lazy" width="910" height="1576" src="photos/02.jpg?v=5ac4fb9b9c" alt="第 2 张照片">
+      <img loading="lazy" width="906" height="1568" src="photos/03.jpg?v=5ac4fb9b9c" alt="第 3 张照片">
+      <img loading="lazy" width="1306" height="1720" src="photos/04.jpg?v=5ac4fb9b9c" alt="第 4 张照片">
+      <img loading="lazy" width="910" height="1620" src="photos/05.jpg?v=5ac4fb9b9c" alt="第 5 张照片">
+      <img loading="lazy" width="900" height="1556" src="photos/06.jpg?v=5ac4fb9b9c" alt="第 6 张照片">
+      <img loading="lazy" width="914" height="1602" src="photos/07.jpg?v=5ac4fb9b9c" alt="第 7 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/08.jpg?v=5ac4fb9b9c" alt="第 8 张照片">
+      <img loading="lazy" width="900" height="1460" src="photos/09.jpg?v=5ac4fb9b9c" alt="第 9 张照片">
+      <img loading="lazy" width="908" height="1530" src="photos/10.jpg?v=5ac4fb9b9c" alt="第 10 张照片">
+      <img loading="lazy" width="916" height="1576" src="photos/11.jpg?v=5ac4fb9b9c" alt="第 11 张照片">
+      <img loading="lazy" width="910" height="1552" src="photos/12.jpg?v=5ac4fb9b9c" alt="第 12 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/13.jpg?v=5ac4fb9b9c" alt="第 13 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/14.jpg?v=5ac4fb9b9c" alt="第 14 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/15.jpg?v=5ac4fb9b9c" alt="第 15 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/16.jpg?v=5ac4fb9b9c" alt="第 16 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/17.jpg?v=5ac4fb9b9c" alt="第 17 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/18.jpg?v=5ac4fb9b9c" alt="第 18 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/19.jpg?v=5ac4fb9b9c" alt="第 19 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/20.jpg?v=5ac4fb9b9c" alt="第 20 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/21.jpg?v=5ac4fb9b9c" alt="第 21 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/22.jpg?v=5ac4fb9b9c" alt="第 22 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/23.jpg?v=5ac4fb9b9c" alt="第 23 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/24.jpg?v=5ac4fb9b9c" alt="第 24 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/25.jpg?v=5ac4fb9b9c" alt="第 25 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/26.jpg?v=5ac4fb9b9c" alt="第 26 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/27.jpg?v=5ac4fb9b9c" alt="第 27 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/28.jpg?v=5ac4fb9b9c" alt="第 28 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/29.jpg?v=5ac4fb9b9c" alt="第 29 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/30.jpg?v=5ac4fb9b9c" alt="第 30 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/31.jpg?v=5ac4fb9b9c" alt="第 31 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/32.jpg?v=5ac4fb9b9c" alt="第 32 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/33.jpg?v=5ac4fb9b9c" alt="第 33 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/34.jpg?v=5ac4fb9b9c" alt="第 34 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/35.jpg?v=5ac4fb9b9c" alt="第 35 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/36.jpg?v=5ac4fb9b9c" alt="第 36 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/37.jpg?v=5ac4fb9b9c" alt="第 37 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/38.jpg?v=5ac4fb9b9c" alt="第 38 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/39.jpg?v=5ac4fb9b9c" alt="第 39 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/40.jpg?v=5ac4fb9b9c" alt="第 40 张照片">
+      <img loading="lazy" width="1033" height="1720" src="photos/41.jpg?v=5ac4fb9b9c" alt="第 41 张照片">
+      <img loading="lazy" width="894" height="1720" src="photos/42.jpg?v=5ac4fb9b9c" alt="第 42 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/43.jpg?v=5ac4fb9b9c" alt="第 43 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/44.jpg?v=5ac4fb9b9c" alt="第 44 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/45.jpg?v=5ac4fb9b9c" alt="第 45 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/46.jpg?v=5ac4fb9b9c" alt="第 46 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/47.jpg?v=5ac4fb9b9c" alt="第 47 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/48.jpg?v=5ac4fb9b9c" alt="第 48 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/49.jpg?v=5ac4fb9b9c" alt="第 49 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/50.jpg?v=5ac4fb9b9c" alt="第 50 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/51.jpg?v=5ac4fb9b9c" alt="第 51 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/52.jpg?v=5ac4fb9b9c" alt="第 52 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/53.jpg?v=5ac4fb9b9c" alt="第 53 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/54.jpg?v=5ac4fb9b9c" alt="第 54 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/55.jpg?v=5ac4fb9b9c" alt="第 55 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/56.jpg?v=5ac4fb9b9c" alt="第 56 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/57.jpg?v=5ac4fb9b9c" alt="第 57 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/58.jpg?v=5ac4fb9b9c" alt="第 58 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/59.jpg?v=5ac4fb9b9c" alt="第 59 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/60.jpg?v=5ac4fb9b9c" alt="第 60 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/61.jpg?v=5ac4fb9b9c" alt="第 61 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/62.jpg?v=5ac4fb9b9c" alt="第 62 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/63.jpg?v=5ac4fb9b9c" alt="第 63 张照片">
+      <img loading="lazy" width="794" height="1720" src="photos/64.jpg?v=5ac4fb9b9c" alt="第 64 张照片">
+    </section>
+  </noscript>
 </body>
 </html>

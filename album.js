@@ -15,7 +15,7 @@ const full = document.querySelector('#full');
 const count = document.querySelector('#count');
 const TAU = Math.PI * 2;
 const limit = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
-const folderPath = (folder, i) => folder + '/' + String(i + 1).padStart(2, '0') + '.jpg';
+const photoVersion = '5ac4fb9b9c';
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let snowEnabled = !reduceMotion.matches;
 let lightsEnabled = true;
@@ -205,7 +205,9 @@ function project(p) {
 function resize() {
   width = scene.clientWidth; height = scene.clientHeight;
   const small = width <= 570;
-  const top = small ? 74 : 22, bottom = small ? 145 : 120;
+  const landscape = width > height && height <= 500;
+  const top = landscape ? 10 : small ? document.querySelector('header').getBoundingClientRect().bottom+8 : 22;
+  const bottom = height - document.querySelector('footer').getBoundingClientRect().top + (landscape ? 2 : 10);
   unit = Math.max(1, Math.min((height - top - bottom) / 8.85, width / 8.6));
   centerY = top + (height - top - bottom) / 2 - unit * 0.15;
   const maxRatio = matchMedia('(pointer: coarse)').matches ? 1.5 : 2;
@@ -381,15 +383,35 @@ document.querySelector('#view-photo').onclick = () => showPhoto(activePhoto);
 
 function showPhoto(i) {
   selected = (i + photos.length) % photos.length;
-  full.alt = '信君粥粥相册，第 ' + (selected+1) + ' 张照片';
-  full.src = folderPath('photos', selected);
+  full.alt = '第 ' + (selected+1) + ' 张照片';
+  full.src = 'photos/' + String(selected+1).padStart(2,'0') + '.jpg?v=' + photoVersion;
+  activePhoto = selected;
   count.textContent = String(selected + 1).padStart(2,'0') + ' / ' + photos.length;
-  if (!viewer.open) viewer.showModal();
+  if (!viewer.open) {
+    if (viewer.showModal) viewer.showModal();
+    else viewer.setAttribute('open','');
+  }
 }
 document.querySelector('#previous').onclick = () => showPhoto(selected-1);
 document.querySelector('#next').onclick = () => showPhoto(selected+1);
-document.querySelector('#close').onclick = () => viewer.close();
-viewer.addEventListener('click', e => { if(e.target === viewer) viewer.close(); });
+function closeViewer() {
+  if (viewer.close) viewer.close();
+  else viewer.removeAttribute('open');
+}
+document.querySelector('#close').onclick = closeViewer;
+viewer.addEventListener('click', e => { if(e.target === viewer) closeViewer(); });
+let swipe;
+full.addEventListener('touchstart', e => {
+  swipe = e.touches.length === 1 ? e.touches[0] : null;
+}, {passive:true});
+full.addEventListener('touchcancel', () => { swipe = null; });
+full.addEventListener('touchend', e => {
+  if (!swipe || e.touches.length) return;
+  const dx = e.changedTouches[0].clientX - swipe.clientX;
+  const dy = e.changedTouches[0].clientY - swipe.clientY;
+  if (Math.abs(dx) > 42 && Math.abs(dx) > 1.35*Math.abs(dy)) showPhoto(selected + (dx < 0 ? 1 : -1));
+  swipe = null;
+}, {passive:true});
 viewer.addEventListener('keydown', e => {
   if(e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     e.preventDefault(); showPhoto(selected + (e.key === 'ArrowLeft' ? -1 : 1));
@@ -404,13 +426,35 @@ scene.addEventListener('wheel', e => {
   const pixels = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? height : 1);
   changeZoom(Math.exp(-limit(pixels,-450,450)*.0015));
 }, {passive:false});
+const fingers = new Map();
+let pinch = null;
+function separation() {
+  const [a,b] = fingers.values();
+  return Math.max(1, Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY));
+}
 scene.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') {
+    fingers.set(e.pointerId, e);
+    scene.setPointerCapture(e.pointerId);
+    if (fingers.size >= 2) {
+      drag = null;
+      lastTap.index = -1;
+      scene.classList.remove('dragging');
+      pinch = { distance:separation(), zoom };
+      return;
+    }
+  }
   if(drag || e.button !== 0) return;
   const photo = e.target.closest('.photo');
   drag = { id:e.pointerId, x:e.clientX, y:e.clientY, yaw, pitch, moved:false, photo };
   scene.setPointerCapture(e.pointerId);
 });
 scene.addEventListener('pointermove', e => {
+  if (fingers.has(e.pointerId)) fingers.set(e.pointerId, e);
+  if (pinch) {
+    zoom = limit(pinch.zoom * separation() / pinch.distance, .60, 2.5);
+    return;
+  }
   if(!drag || drag.id !== e.pointerId) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if(Math.hypot(dx,dy)>5) drag.moved = true;
@@ -433,13 +477,21 @@ scene.addEventListener('pointerup', e => {
   }
   drag = null; scene.classList.remove('dragging');
 });
-scene.addEventListener('lostpointercapture', () => { drag = null; scene.classList.remove('dragging'); });
+function releasePointer(e) {
+  fingers.delete(e.pointerId);
+  if (fingers.size < 2) pinch = null;
+  if (drag?.id === e.pointerId) {
+    drag = null;
+    scene.classList.remove('dragging');
+  }
+}
+for (const event of ['pointerup','pointercancel','lostpointercapture']) scene.addEventListener(event,releasePointer);
 const frameInterval = 1000 / 60;
 let lastFrame = null;
 let nextFrame = 0;
 function frame(time) {
   requestAnimationFrame(frame);
-  if (viewer.open || document.hidden) {
+  if (viewer.hasAttribute('open') || document.hidden) {
     lastFrame = null;
     nextFrame = 0;
     return;
@@ -447,7 +499,7 @@ function frame(time) {
   // Small timing jitter must not turn a 60 Hz display into a 30 FPS loop.
   if (time < nextFrame - 0.5) return;
   const elapsed = lastFrame === null ? 0 : Math.min(time - lastFrame, 100);
-  if (!drag?.moved && autoRotate) yaw += elapsed * .00013;
+  if (!drag?.moved && !pinch && autoRotate) yaw += elapsed * .00013;
   paint(time);
   lastFrame = time;
   nextFrame += frameInterval;
@@ -505,9 +557,12 @@ bgm.addEventListener('error', () => {
   musicRequested = false;
   musicButton.textContent = '♫ 重试配乐';
   musicButton.setAttribute('aria-pressed', 'false');
-  musicButton.title = '配乐加载失败，请确认 music.wav 已上传到网页同一目录。';
+  musicButton.title = '配乐加载失败，请检查网络后重试。';
 });
-document.addEventListener('pointerdown', event => {
-  if (!event.target.closest('#music') && !userMutedMusic && bgm.paused) startMusic();
-}, {once:true, capture:true});
+function playOnGesture(event) {
+  if (!event.target.closest('#music') && !userMutedMusic && !musicRequested && bgm.paused) startMusic();
+}
+for (const event of ['pointerup','touchend','click','keydown']) {
+  document.addEventListener(event, playOnGesture, {capture:true,passive:true});
+}
 startMusic();
