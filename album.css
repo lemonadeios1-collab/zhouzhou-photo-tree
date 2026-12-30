@@ -17,7 +17,7 @@ html, body { margin: 0; height: 100%; background: #061713; overflow: hidden; ove
 #stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none }
 header, footer { position: fixed; z-index: 3; pointer-events: none; contain: layout style }
 header { top: max(clamp(18px,4vh,45px), calc(env(safe-area-inset-top) + 10px)); left: max(clamp(20px,4vw,68px), calc(env(safe-area-inset-left) + 12px)); display: flex; align-items: center; gap: 13px }
-.star { color: var(--accent, #f5cf81); font-size: 38px; line-height: 1 }
+.star { color: #ff8cc2; text-shadow: 0 0 12px #ff5fa866; font-size: 32px; line-height: 1 }
 h1 { font: 500 clamp(18px,2vw,27px)/1.4 "Songti SC","SimSun",serif; letter-spacing: .08em; margin: 0 }
 header p { font-size: 13px; letter-spacing: .08em; color: #bacbbe; margin: 4px 0 0 }
 footer { inset: auto 12px max(env(safe-area-inset-bottom),22px); display: flex; flex-direction: column-reverse; align-items: center; gap: 12px }
@@ -96,7 +96,7 @@ output { color: #e0c48a; font-variant-numeric: tabular-nums }
   .divider { display: none }
   .hint { font-size: clamp(11px,3.1vw,13px); color: #d5e0d5 }
   header { gap: 8px }
-  .star { font-size: 30px }
+  .star { font-size: 26px }
   .image-frame { height: calc(92vh - 108px); height: calc(96dvh - 108px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) }
   dialog { width: 96vw; max-width: 96vw; max-height: 96vh; max-height: 96dvh }
 }
@@ -104,7 +104,7 @@ output { color: #e0c48a; font-variant-numeric: tabular-nums }
   header { top: max(env(safe-area-inset-top), 10px); gap: 5px }
   header p, .hint, .divider { display: none }
   h1 { font-size: 16px }
-  .star { font-size: 22px }
+  .star { font-size: 20px }
   footer { bottom: max(env(safe-area-inset-bottom), 6px) }
   nav { display: flex; width: auto; padding: 3px 6px }
   nav button, #reset { font-size: 12px; padding: 0 6px; min-height: 32px; min-width: 30px }

@@ -20,9 +20,9 @@ let isTouch = coarseQuery.matches;
 
 // Resolution presets: hd (高清, default 2x Retina) / ultra (超清, up to 3x) / smooth (流畅, 1.25x)
 const qualityModes = [
-  { key: 'hd',     label: '高清', dprCap: 2,    smooth: 'high',   flares: true,  skipBackMini: true,  skipFrontMini: false, mobileSnow: 64, desktopSnow: 120, mobileGlitter: 16, desktopGlitter: 20, wireHalo: true },
-  { key: 'ultra',  label: '超清', dprCap: 3,    smooth: 'high',   flares: true,  skipBackMini: false, skipFrontMini: false, mobileSnow: 88, desktopSnow: 140, mobileGlitter: 20, desktopGlitter: 20, wireHalo: true },
-  { key: 'smooth', label: '流畅', dprCap: 1.25, smooth: 'medium', flares: false, skipBackMini: true,  skipFrontMini: true,  mobileSnow: 34, desktopSnow: 64,  mobileGlitter: 10, desktopGlitter: 14, wireHalo: false }
+  { key: 'hd',     label: '高清', dprCap: 2,    smooth: 'high',   flares: true,  skipBackMini: true,  skipFrontMini: false, mobileSnow: 115, desktopSnow: 190, mobileGlitter: 16, desktopGlitter: 20, wireHalo: true,  heartCount: 220, ribbonCount: 270, galaxyCount: 230 },
+  { key: 'ultra',  label: '超清', dprCap: 3,    smooth: 'high',   flares: true,  skipBackMini: false, skipFrontMini: false, mobileSnow: 155, desktopSnow: 240, mobileGlitter: 20, desktopGlitter: 20, wireHalo: true,  heartCount: 280, ribbonCount: 400, galaxyCount: 340 },
+  { key: 'smooth', label: '流畅', dprCap: 1.25, smooth: 'medium', flares: false, skipBackMini: true,  skipFrontMini: true,  mobileSnow: 65,  desktopSnow: 110, mobileGlitter: 10, desktopGlitter: 14, wireHalo: false, heartCount: 140, ribbonCount: 150, galaxyCount: 130 }
 ];
 const qualityStorageKey = 'photo-tree-quality';
 let qualityIndex = 0;
@@ -207,6 +207,178 @@ function makeLamp(color, size) {
 }
 
 const whiteGlowSprite = makeGlowSprite('#fff8e7', glowSpriteSize);
+
+// Pre-baked pink particle sprites & 3D particle heart / spiral / base galaxy
+// adapted from kevinlvmercuria-bot/Christmas-tree for single-canvas 60 FPS mobile rendering.
+function makePinkDot(coreColor, midColor, outerColor, size) {
+  const sprite = document.createElement('canvas');
+  sprite.width = sprite.height = size;
+  const c = sprite.getContext('2d');
+  const half = size / 2;
+  const g = c.createRadialGradient(half, half, 0, half, half, half);
+  g.addColorStop(0, coreColor);
+  g.addColorStop(0.24, midColor);
+  g.addColorStop(0.55, outerColor);
+  g.addColorStop(1, 'rgba(255,120,180,0)');
+  c.fillStyle = g;
+  c.fillRect(0, 0, size, size);
+  return sprite;
+}
+
+function makePinkGlint(size) {
+  const sprite = document.createElement('canvas');
+  sprite.width = sprite.height = size;
+  const c = sprite.getContext('2d');
+  const half = size / 2;
+  const g = c.createRadialGradient(half, half, 0, half, half, half);
+  g.addColorStop(0, 'rgba(255,250,253,1)');
+  g.addColorStop(0.22, 'rgba(255,190,224,0.85)');
+  g.addColorStop(0.52, 'rgba(244,120,178,0.28)');
+  g.addColorStop(1, 'rgba(244,120,178,0)');
+  c.fillStyle = g;
+  c.fillRect(0, 0, size, size);
+  c.fillStyle = 'rgba(255,248,252,0.92)';
+  c.beginPath();
+  c.moveTo(half, 1); c.lineTo(half + 1.8, half - 1.8);
+  c.lineTo(size - 1, half); c.lineTo(half + 1.8, half + 1.8);
+  c.lineTo(half, size - 1); c.lineTo(half - 1.8, half + 1.8);
+  c.lineTo(1, half); c.lineTo(half - 1.8, half - 1.8);
+  c.closePath();
+  c.fill();
+  return sprite;
+}
+
+const pinkDotSprites = [
+  makePinkDot('rgba(255,235,244,1)', 'rgba(255,66,138,0.96)', 'rgba(225,24,102,0.38)', 28),
+  makePinkDot('rgba(255,246,251,1)', 'rgba(255,134,196,0.94)', 'rgba(244,104,178,0.36)', 28),
+  makePinkDot('rgba(255,254,255,1)', 'rgba(255,196,228,0.92)', 'rgba(249,156,208,0.32)', 28)
+];
+const pinkGlintSprite = makePinkGlint(36);
+const heartAuraSprite = makePinkDot('rgba(255,242,248,0.96)', 'rgba(255,138,198,0.58)', 'rgba(244,86,162,0.20)', 128);
+
+function createRng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const smoothstep = (e0, e1, x) => {
+  const t = limit((x - e0) / (e1 - e0), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+// Implicit 3D heart surface + crisp parametric contour rim (matched to crystal core bounds)
+const heartScaleX = 0.56, heartScaleY = 0.50, heartScaleZ = 0.44;
+function heartSurface(x, y, z) {
+  const level = x * x + y * y + 2.25 * z * z - 1;
+  return level * level * level - (x * x + 0.1125 * z * z) * y * y * y;
+}
+
+const heartRng = createRng(20261230);
+const heartParticles = Array.from({ length: 280 }, (_, i) => {
+  // First 110 particles trace the crisp classic heart contour rim in 3D so the twin lobes,
+  // top cleft, and pointed bottom tip read unmistakably from every angle.
+  if (i < 110) {
+    const t = (i / 110) * TAU + (heartRng() - 0.5) * 0.03;
+    const st = Math.sin(t);
+    const hx = 16 * st * st * st / 16.2;
+    const hy = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 15.2 + 0.06;
+    const thickness = (heartRng() * 2 - 1) * 0.24;
+    const nlen = Math.hypot(hx, hy, thickness) || 1;
+    return {
+      x: hx * heartScaleX,
+      y: hy * heartScaleY,
+      z: thickness * heartScaleZ,
+      nx: hx / nlen, ny: hy / nlen, nz: thickness / nlen,
+      shell: 1.0,
+      rimPin: true,
+      glint: i % 10 === 0,
+      size: 0.082 + heartRng() * 0.068,
+      phase: heartRng() * TAU
+    };
+  }
+  const angle = heartRng() * TAU;
+  const up = heartRng() * 2 - 1;
+  const ring = Math.sqrt(Math.max(0, 1 - up * up));
+  const rayX = Math.cos(angle) * ring;
+  const rayZ = Math.sin(angle) * ring;
+  let low = 0, high = 1.65;
+  for (let step = 0; step < 13; step++) {
+    const mid = (low + high) * 0.5;
+    if (heartSurface(rayX * mid, up * mid, rayZ * mid) > 0) high = mid;
+    else low = mid;
+  }
+  const x = rayX * low, y = up * low, z = rayZ * low;
+  const levelSq = (x * x + y * y + 2.25 * z * z - 1) ** 2;
+  let nx = (6 * x * levelSq - 2 * x * y * y * y) / heartScaleX;
+  let ny = (6 * y * levelSq - 3 * y * y * (x * x + 0.1125 * z * z)) / heartScaleY;
+  let nz = (13.5 * z * levelSq - 0.225 * z * y * y * y) / heartScaleZ;
+  const nlen = Math.hypot(nx, ny, nz) || 1;
+  nx /= nlen; ny /= nlen; nz /= nlen;
+  const shell = i % 4 < 3;
+  const spread = shell ? 0.86 + heartRng() * 0.10 : Math.cbrt(heartRng()) * 0.84;
+  const sx = x * spread, sy = y * spread * 0.86, sz = z * spread;
+  const notch = 0.085 * Math.exp(-18 * sx * sx) * smoothstep(0.38, 1.0, sy);
+  return {
+    x: sx * heartScaleX,
+    y: (sy - notch) * heartScaleY,
+    z: sz * heartScaleZ,
+    nx, ny, nz,
+    shell: shell ? 0.96 : 0.62,
+    rimPin: false,
+    glint: i % 14 === 0,
+    size: 0.068 + Math.pow(heartRng(), 1.5) * (shell ? 0.085 : 0.068),
+    phase: heartRng() * TAU
+  };
+});
+
+// Pink helical stardust ribbon & outward drifting spray particles around the tree
+const ribbonRng = createRng(5201314);
+const pinkRibbonParticles = Array.from({ length: 400 }, (_, i) => {
+  const spray = i >= 245;
+  const along = Math.pow(ribbonRng(), spray ? 0.98 : 1.08);
+  const cross = Math.sqrt(ribbonRng());
+  const az = ribbonRng() * TAU;
+  return {
+    spray,
+    along,
+    radialOff: Math.cos(az) * cross * (spray ? 0.72 : 0.34),
+    vertOff: Math.sin(az) * cross * (spray ? 0.30 : 0.22),
+    tangOff: (ribbonRng() * 2 - 1) * (spray ? 0.42 : 0.20),
+    bright: 0.32 + 0.68 * ribbonRng(),
+    phase: ribbonRng() * TAU,
+    flightSeed: ribbonRng(),
+    glint: i % 11 === 0,
+    size: (spray ? 0.085 : 0.105) + Math.pow(ribbonRng(), 1.4) * 0.145,
+    // Pre-allocated projected fields
+    sx: 0, sy: 0, sz: 0, ss: 0, alpha: 0, drawSize: 0, colorIdx: 0
+  };
+});
+
+// Swirling 3-arm pink galaxy vortex at the base of the tree (cleanly below all photos)
+const galaxyRng = createRng(88481314);
+const pinkGalaxyParticles = Array.from({ length: 340 }, (_, i) => {
+  const spiral = i % 6 < 4;
+  const arm = i % 3;
+  const dist = 0.65 + Math.pow(galaxyRng(), 1.05) * 4.45;
+  const jitter = (galaxyRng() * 2 - 1) * (0.30 + dist * 0.075);
+  const baseAngle = spiral ? arm * TAU / 3 + dist * 1.18 + jitter : galaxyRng() * TAU;
+  return {
+    dist,
+    baseAngle,
+    yBase: -3.56 + (galaxyRng() * 2 - 1) * 0.16,
+    spiral,
+    glint: i % 15 === 0,
+    size: 0.095 + Math.pow(galaxyRng(), 1.5) * 0.155,
+    phase: galaxyRng() * TAU
+  };
+});
+
+let heartPulseAt = -10000;
+let heartScreenR = 36;
 const paletteCache = new Array(palettes.length);
 let paletteIndex = 0;
 let palette = palettes[0];
@@ -386,44 +558,125 @@ function loadPhotoAtlas() {
   tryNext();
 }
 
-// Cached snow sprite rendered on the same single canvas.
-const snowSprite = document.createElement('canvas');
-snowSprite.width = snowSprite.height = 28;
-const snowSpriteContext = snowSprite.getContext('2d');
-const snowGlow = snowSpriteContext.createRadialGradient(14, 14, 0, 14, 14, 14);
-snowGlow.addColorStop(0, 'rgba(255,255,255,.95)');
-snowGlow.addColorStop(0.24, 'rgba(242,250,255,.86)');
-snowGlow.addColorStop(0.48, 'rgba(226,242,255,.34)');
-snowGlow.addColorStop(1, 'rgba(226,242,255,0)');
-snowSpriteContext.fillStyle = snowGlow;
-snowSpriteContext.fillRect(0, 0, 28, 28);
+// Pre-baked 5-pointed ice-crystal snowflake strip (12 rotation frames across 72 deg
+// 5-fold symmetry) for crisp tumbling crystals at zero per-frame path/rotate cost.
+const snowFrameCount = 12;
+const snowFrameSize = 64;
+const snowAtlas = document.createElement('canvas');
+snowAtlas.width = snowFrameSize * snowFrameCount;
+snowAtlas.height = snowFrameSize;
+(function bakeIceCrystalSnow() {
+  const c = snowAtlas.getContext('2d');
+  const half = snowFrameSize * 0.5;
+  const R = 24;
+  const stepAngle = (TAU / 5) / snowFrameCount;
+  for (let f = 0; f < snowFrameCount; f++) {
+    const ox = f * snowFrameSize + half;
+    const oy = half;
+    const baseRot = f * stepAngle - Math.PI * 0.5;
 
-const snowflakes = Array.from({ length: 140 }, (_, i) => ({
+    // Soft glacial aura behind crystal
+    const aura = c.createRadialGradient(ox, oy, 0, ox, oy, half);
+    aura.addColorStop(0, 'rgba(255, 255, 255, 0.58)');
+    aura.addColorStop(0.28, 'rgba(214, 240, 255, 0.28)');
+    aura.addColorStop(0.62, 'rgba(186, 228, 255, 0.08)');
+    aura.addColorStop(1, 'rgba(186, 228, 255, 0)');
+    c.fillStyle = aura;
+    c.fillRect(f * snowFrameSize, 0, snowFrameSize, snowFrameSize);
+
+    // Draw crystal arms twice: soft glacier-blue outer rim, then crisp white core
+    const passes = [
+      { stroke: 'rgba(176, 228, 255, 0.62)', mainW: 3.1, branchW: 2.2, ringW: 1.8 },
+      { stroke: 'rgba(255, 255, 255, 0.96)', mainW: 1.55, branchW: 1.15, ringW: 1.0 }
+    ];
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    for (let p = 0; p < passes.length; p++) {
+      const pass = passes[p];
+      c.strokeStyle = pass.stroke;
+
+      // Inner pentagonal crystal ring
+      c.lineWidth = pass.ringW;
+      c.beginPath();
+      for (let k = 0; k < 5; k++) {
+        const a = baseRot + k * (TAU / 5);
+        const rx = ox + Math.cos(a) * R * 0.28;
+        const ry = oy + Math.sin(a) * R * 0.28;
+        if (k === 0) c.moveTo(rx, ry);
+        else c.lineTo(rx, ry);
+      }
+      c.closePath();
+      c.stroke();
+
+      // Five main arms + twin dendritic V-branches per arm
+      for (let k = 0; k < 5; k++) {
+        const a = baseRot + k * (TAU / 5);
+        const ca = Math.cos(a), sa = Math.sin(a);
+        c.lineWidth = pass.mainW;
+        c.beginPath();
+        c.moveTo(ox, oy);
+        c.lineTo(ox + ca * R, oy + sa * R);
+        c.stroke();
+
+        // Lower V-branch pair (at 48% radius) & upper V-branch pair (at 74% radius)
+        c.lineWidth = pass.branchW;
+        const b1x = ox + ca * R * 0.48, b1y = oy + sa * R * 0.48;
+        const b2x = ox + ca * R * 0.74, b2y = oy + sa * R * 0.74;
+        c.beginPath();
+        for (const side of [-1, 1]) {
+          const a1 = a + side * 0.74;
+          c.moveTo(b1x, b1y);
+          c.lineTo(b1x + Math.cos(a1) * R * 0.30, b1y + Math.sin(a1) * R * 0.30);
+          const a2 = a + side * 0.70;
+          c.moveTo(b2x, b2y);
+          c.lineTo(b2x + Math.cos(a2) * R * 0.21, b2y + Math.sin(a2) * R * 0.21);
+        }
+        c.stroke();
+      }
+    }
+
+    // Bright icy core gem
+    c.fillStyle = '#ffffff';
+    c.beginPath();
+    c.arc(ox, oy, 2.2, 0, TAU);
+    c.fill();
+  }
+})();
+
+const snowflakes = Array.from({ length: 240 }, (_, i) => ({
   x: (i * 0.618034 + 0.13) % 1,
   y: (i * 0.754878 + 0.28) % 1,
-  depth: 0.2 + (i % 7) / 8,
-  phase: i * 2.41
+  depth: 0.18 + (i % 8) / 9,
+  phase: i * 2.41,
+  spin: ((i % 2 ? 1 : -1) * (0.14 + (i % 5) * 0.055))
 }));
 
 function drawSnow(time) {
   const seconds = time * 0.001;
   const mobile = width <= 570 || isTouch;
   const total = mobile ? qualityMode.mobileSnow : qualityMode.desktopSnow;
-  const spanX = width + 40;
-  const spanY = height + 40;
-  ctx.globalAlpha = 1;
+  const spanX = width + 52;
+  const spanY = height + 52;
+  const reduced = reduceMotion.matches;
   for (let i = 0; i < total; i++) {
     const flake = snowflakes[i];
-    const radius = 0.75 + flake.depth * 2.8;
     const drift = seconds * (4 + flake.depth * 8) + Math.sin(seconds * 0.45 + flake.phase) * 16;
     let x = (flake.x * width + drift) % spanX;
     if (x < 0) x += spanX;
-    x -= 20;
-    const y = ((flake.y * height + seconds * (14 + flake.depth * 33)) % spanY) - 20;
-    const size = radius * 5;
+    x -= 26;
+    const y = ((flake.y * height + seconds * (14 + flake.depth * 32)) % spanY) - 26;
+    const size = 8 + flake.depth * 15;
     const half = size * 0.5;
-    ctx.drawImage(snowSprite, x - half, y - half, size, size);
+    const normSpin = reduced ? (flake.phase % 1) : (((seconds * flake.spin + flake.phase) % 1) + 1) % 1;
+    const frameIdx = Math.floor(normSpin * snowFrameCount) % snowFrameCount;
+    ctx.globalAlpha = 0.38 + flake.depth * 0.48;
+    ctx.drawImage(
+      snowAtlas,
+      frameIdx * snowFrameSize, 0, snowFrameSize, snowFrameSize,
+      x - half, y - half, size, size
+    );
   }
+  ctx.globalAlpha = 1;
 }
 
 // Static stardust encoded once into a CSS SVG background (zero per-frame blits).
@@ -461,9 +714,11 @@ function projectInto(p, out) {
 }
 
 const basePoint = { x: 0, y: -3.16, z: 0 };
-const topPoint = { x: 0, y: 3.50, z: 0 };
+const topPoint = { x: 0, y: 3.66, z: 0 };
 const baseProj = { sx: 0, sy: 0, sz: 0, ss: 0 };
 const topProj = { sx: 0, sy: 0, sz: 0, ss: 0 };
+const tmpPoint = { x: 0, y: 0, z: 0 };
+const tmpProj = { sx: 0, sy: 0, sz: 0, ss: 0 };
 
 function getTargetRatio() {
   const raw = devicePixelRatio || 1;
@@ -550,55 +805,250 @@ function drawBulb(node, allowFlares) {
   }
 }
 
-function drawStar(x, y, r, time) {
+function drawBaseGalaxy(time) {
+  const seconds = reduceMotion.matches ? 0 : time * 0.001;
+  const total = qualityMode.galaxyCount;
+  for (let i = 0; i < total; i++) {
+    const g = pinkGalaxyParticles[i];
+    const orbit = seconds * (0.24 + 0.18 / (0.65 + g.dist * 0.45));
+    const curve = 0.34 * (1 - Math.exp(-g.dist * 0.42));
+    const angle = g.baseAngle + orbit + curve;
+    tmpPoint.x = Math.cos(angle) * g.dist;
+    tmpPoint.z = Math.sin(angle) * g.dist;
+    tmpPoint.y = g.yBase + (reduceMotion.matches ? 0 : Math.sin(seconds * 1.4 + g.phase) * 0.055);
+    projectInto(tmpPoint, tmpProj);
+
+    const nearCenter = 1 - smoothstep(0.5, 3.6, g.dist);
+    const edgeFade = 1 - 0.58 * smoothstep(3.5, 5.1, g.dist);
+    const twinkle = 0.72 + 0.28 * Math.sin(seconds * 2.4 + g.phase);
+    const alpha = Math.min(1, (g.spiral ? 0.88 : 0.48) * (0.55 + 0.45 * nearCenter) * edgeFade * twinkle);
+    const size = Math.max(2.4, g.size * tmpProj.ss * (0.9 + 0.38 * nearCenter));
+    const half = size * 0.5;
+    const sprite = g.glint ? pinkGlintSprite : nearCenter > 0.52 ? pinkDotSprites[2] : g.spiral ? pinkDotSprites[1] : pinkDotSprites[0];
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(sprite, tmpProj.sx - half, tmpProj.sy - half, size, size);
+  }
+}
+
+function updatePinkRibbon(time) {
+  const seconds = reduceMotion.matches ? 0 : time * 0.001;
+  const total = qualityMode.ribbonCount;
+  const turns = 3.25;
+  for (let i = 0; i < total; i++) {
+    const rp = pinkRibbonParticles[i];
+    const h = rp.along;
+    const theta = -h * turns * TAU + seconds * 0.26;
+    // Sweep gracefully outside the Polaroid silhouette so pink stardust frames the tree
+    const coneR = 3.88 * Math.pow(1 - h, 0.84) + 0.82;
+    const scallop = 0.12 * Math.sin(theta * 2 + h * 11);
+    const baseR = coneR + (0.28 + scallop) * (1 - h * 0.35);
+    const cosT = Math.cos(theta), sinT = Math.sin(theta);
+    const widthFactor = 1.0 - 0.44 * Math.pow(h, 1.15);
+
+    let px = cosT * baseR;
+    let pz = sinT * baseR;
+    let py = -3.15 + h * 6.08;
+
+    if (rp.spray) {
+      const flight = reduceMotion.matches ? rp.flightSeed : (rp.flightSeed + seconds * (0.26 + 0.16 * rp.bright)) % 1;
+      const envelope = smoothstep(0.02, 0.18, flight) * (1 - smoothstep(0.48, 1.0, flight));
+      const travel = Math.pow(flight, 0.80) * (0.42 + 1.05 * rp.bright) * widthFactor;
+      const rad = 0.85 + 0.18 * rp.bright;
+      const tang = rp.tangOff * 1.9;
+      px += (cosT * rad - sinT * tang) * travel + cosT * rp.radialOff * 0.55;
+      pz += (sinT * rad + cosT * tang) * travel + sinT * rp.radialOff * 0.55;
+      py += -0.46 * travel + rp.vertOff + Math.sin(flight * TAU + rp.phase) * 0.09;
+      tmpPoint.x = px; tmpPoint.y = py; tmpPoint.z = pz;
+      projectInto(tmpPoint, rp);
+      const pulseWave = 0.68 + 0.32 * Math.sin(seconds * 2.5 + h * 36 + rp.phase);
+      rp.alpha = Math.min(1, envelope * pulseWave * (rp.sz > 0 ? 0.96 : 0.62));
+      rp.drawSize = Math.max(2.4, rp.size * rp.ss * (0.9 + 0.38 * flight));
+      rp.colorIdx = rp.bright > 0.65 ? 2 : 1;
+    } else {
+      const turb = reduceMotion.matches ? 0 : Math.sin(seconds * 1.5 + h * 45 + rp.phase);
+      const rOff = (rp.radialOff + 0.04 * turb) * widthFactor;
+      const tOff = rp.tangOff * widthFactor;
+      px += cosT * rOff - sinT * tOff;
+      pz += sinT * rOff + cosT * tOff;
+      py += (rp.vertOff + 0.04 * turb) * widthFactor;
+      tmpPoint.x = px; tmpPoint.y = py; tmpPoint.z = pz;
+      projectInto(tmpPoint, rp);
+      const pulseWave = 0.66 + 0.34 * Math.sin(seconds * 2.7 + h * 48 + rp.phase);
+      rp.alpha = Math.min(1, pulseWave * (rp.sz > 0 ? 0.94 : 0.60) * (0.62 + 0.38 * rp.bright));
+      rp.drawSize = Math.max(2.4, rp.size * rp.ss * (0.85 + 0.38 * widthFactor));
+      rp.colorIdx = rp.bright > 0.68 ? 2 : rp.bright > 0.34 ? 1 : 0;
+    }
+  }
+}
+
+function drawPinkRibbonCurve(time, frontOnly) {
+  const seconds = reduceMotion.matches ? 0 : time * 0.001;
+  const turns = 3.25;
+  const steps = 140;
+  ctx.beginPath();
+  let penDown = false;
+  for (let s = 0; s <= steps; s++) {
+    const h = s / steps;
+    const theta = -h * turns * TAU + seconds * 0.26;
+    const coneR = 3.88 * Math.pow(1 - h, 0.84) + 0.82;
+    const scallop = 0.12 * Math.sin(theta * 2 + h * 11);
+    const baseR = coneR + (0.28 + scallop) * (1 - h * 0.35);
+    tmpPoint.x = Math.cos(theta) * baseR;
+    tmpPoint.z = Math.sin(theta) * baseR;
+    tmpPoint.y = -3.15 + h * 6.08;
+    projectInto(tmpPoint, tmpProj);
+    const match = frontOnly ? tmpProj.sz > 0 : tmpProj.sz <= 0;
+    if (match && penDown) ctx.lineTo(tmpProj.sx, tmpProj.sy);
+    else if (match) ctx.moveTo(tmpProj.sx, tmpProj.sy);
+    penDown = match;
+  }
+  const scale = unit * zoom;
+  ctx.lineJoin = 'round';
+  ctx.globalAlpha = frontOnly ? 0.22 : 0.14;
+  ctx.strokeStyle = '#ff6db2';
+  ctx.lineWidth = Math.max(3, scale * 0.14);
+  ctx.stroke();
+  ctx.globalAlpha = frontOnly ? 0.42 : 0.24;
+  ctx.strokeStyle = '#ffd2ea';
+  ctx.lineWidth = Math.max(1, scale * 0.028);
+  ctx.stroke();
+}
+
+function drawPinkRibbonPass(time, frontOnly) {
+  if (qualityMode.wireHalo) drawPinkRibbonCurve(time, frontOnly);
+  const total = qualityMode.ribbonCount;
+  for (let i = 0; i < total; i++) {
+    const rp = pinkRibbonParticles[i];
+    if (frontOnly ? rp.sz <= 0 : rp.sz > 0) continue;
+    if (rp.alpha < 0.03) continue;
+    const half = rp.drawSize * 0.5;
+    const sprite = rp.glint ? pinkGlintSprite : pinkDotSprites[rp.colorIdx];
+    ctx.globalAlpha = rp.alpha;
+    ctx.drawImage(sprite, rp.sx - half, rp.sy - half, rp.drawSize, rp.drawSize);
+  }
+}
+
+function drawHeart(time) {
   const seconds = reduceMotion.matches || !lightsEnabled ? 0 : time * 0.001;
+  projectInto(topPoint, topProj);
+  const cx = topProj.sx, cy = topProj.sy, s = topProj.ss;
+  const r = s * 0.54;
+  heartScreenR = Math.max(28, r * 1.5);
+
+  const pulseAge = (time - heartPulseAt) * 0.001;
+  const tapBeat = pulseAge >= 0 && pulseAge < 1.3
+    ? Math.exp(-3.4 * pulseAge) * Math.sin(pulseAge * 16) * 0.22
+    : 0;
+  const breath = Math.sin(seconds * 1.15);
+  const beatScale = 1 + 0.035 * breath + tapBeat;
+
   ctx.save();
-  ctx.translate(x, y);
-  const breath = Math.sin(seconds * 0.86);
+  ctx.globalCompositeOperation = 'lighter';
+
+  // Soft layered pink aura around the heart topper
   if (lightsEnabled) {
-    const aura = r * (5.6 + 0.18 * breath);
-    ctx.globalAlpha = 0.24 + 0.025 * breath;
-    ctx.drawImage(starHaloSprite, -aura, -aura, aura * 2, aura * 2);
-    ctx.globalAlpha = 0.21;
-    ctx.drawImage(whiteGlowSprite, -r * 3.8, -r * 0.47, r * 7.6, r * 0.94);
+    const aura = r * (3.8 + 0.22 * breath + Math.max(0, tapBeat) * 2.2);
+    ctx.globalAlpha = 0.42 + 0.06 * breath;
+    ctx.drawImage(heartAuraSprite, cx - aura, cy - aura, aura * 2, aura * 2);
+    ctx.globalAlpha = 0.22;
+    ctx.drawImage(pinkDotSprites[2], cx - r * 3.0, cy - r * 0.30, r * 6.0, r * 0.60);
   }
-  ctx.globalAlpha = lightsEnabled ? 0.62 : 0.2;
-  ctx.strokeStyle = palette.accent;
-  ctx.lineWidth = Math.max(0.75, r * 0.023);
+
+  // Delicate wide rose-pink halo ring framing the heart without cluttering its silhouette
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.globalAlpha = lightsEnabled ? 0.28 : 0.12;
+  ctx.strokeStyle = '#ff9ec9';
+  ctx.lineWidth = Math.max(0.8, r * 0.022);
   ctx.beginPath();
-  ctx.ellipse(0, 0, r * 1.43, r * (0.83 + Math.sin(seconds * 0.42) * 0.18), seconds * 0.21, 0, TAU);
+  ctx.ellipse(0, 0, r * 1.85, r * (0.68 + Math.sin(seconds * 0.45) * 0.12), seconds * 0.20 - 0.18, 0, TAU);
   ctx.stroke();
-  ctx.strokeStyle = '#fff9e8';
+  ctx.restore();
+
+  // Gentle 3D romantic sway around camera-facing orientation so the heart always reads
+  // unmistakably plump and symmetrical while showing rich 3D parallax sparkle.
+  const sway = reduceMotion.matches ? 0 : Math.sin(seconds * 0.88) * 0.44;
+  const spin = sway - yaw;
+  const cSpin = Math.cos(spin), sSpin = Math.sin(spin);
+  const foreshorten = Math.cos(sway);
+
+  // Translucent rosy heart crystal silhouette locked to the 3D particle heart bounds
+  const coreScale = r * 1.02 * beatScale;
+  ctx.save();
+  ctx.translate(cx, cy + coreScale * 0.02);
+  ctx.scale(0.84 + 0.16 * foreshorten, 1);
+  const heartGrad = ctx.createRadialGradient(-coreScale * 0.22, -coreScale * 0.28, coreScale * 0.08, 0, 0, coreScale * 1.15);
+  heartGrad.addColorStop(0, 'rgba(255, 224, 240, 0.56)');
+  heartGrad.addColorStop(0.45, 'rgba(255, 102, 174, 0.42)');
+  heartGrad.addColorStop(1, 'rgba(214, 28, 102, 0.22)');
+  ctx.fillStyle = heartGrad;
+  ctx.globalAlpha = lightsEnabled ? 0.90 : 0.52;
   ctx.beginPath();
-  ctx.ellipse(0, 0, r * 1.17, r * 0.72, -seconds * 0.27 + 0.7, 0, TAU);
+  ctx.moveTo(0, coreScale * 0.86);
+  ctx.bezierCurveTo(-coreScale * 1.24, coreScale * 0.22, -coreScale * 1.14, -coreScale * 0.96, 0, -coreScale * 0.34);
+  ctx.bezierCurveTo(coreScale * 1.14, -coreScale * 0.96, coreScale * 1.24, coreScale * 0.22, 0, coreScale * 0.86);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 206, 232, 0.58)';
+  ctx.lineWidth = Math.max(1.1, r * 0.032);
   ctx.stroke();
-  ctx.globalAlpha = lightsEnabled ? 0.91 : 0.65;
-  const halfWidth = r * (0.96 + Math.cos(seconds * 0.46) * 0.06);
-  const k = r * 0.34;
-  const vx = [0, k, halfWidth, k, 0, -k, -halfWidth, -k];
-  const vy = [-r * 1.32, -k, 0, k, r * 1.32, k, 0, -k];
-  const facets = [palette.star, '#fffef6', palette.star, palette.accent + 'bd', palette.star, '#fffef8', palette.star, '#fffef8'];
-  for (let i = 0; i < 8; i++) {
-    const next = (i + 1) & 7;
-    ctx.fillStyle = facets[i];
-    ctx.beginPath();
-    ctx.moveTo(r * 0.03, -r * 0.04);
-    ctx.lineTo(vx[i], vy[i]);
-    ctx.lineTo(vx[next], vy[next]);
-    ctx.closePath();
-    ctx.fill();
+  ctx.restore();
+
+  // 3D implicit-surface + contour-rim particle heart locked inside the same silhouette
+  const total = qualityMode.heartCount;
+  const brightFactor = lightsEnabled ? 1 : 0.58;
+  for (let i = 0; i < total; i++) {
+    const hp = heartParticles[i];
+    const rx = (hp.x * cSpin + hp.z * sSpin) * beatScale;
+    const rz = (hp.z * cSpin - hp.x * sSpin) * beatScale;
+    const ry = hp.y * beatScale;
+    tmpPoint.x = rx;
+    tmpPoint.y = topPoint.y + ry;
+    tmpPoint.z = rz;
+    projectInto(tmpPoint, tmpProj);
+
+    const nrx = hp.nx * cSpin + hp.nz * sSpin;
+    const nrz = hp.nz * cSpin - hp.nx * sSpin;
+    const camNx = nrx * cosYaw + nrz * sinYaw;
+    const camNz = (nrz * cosYaw - nrx * sinYaw) * cosPitch + hp.ny * sinPitch;
+    const key = smoothstep(-0.44, 0.88, camNx * -0.48 + hp.ny * 0.55 + camNz * 0.68);
+    const rim = (1 - Math.abs(camNz)) ** 2 * hp.shell;
+    const front = smoothstep(-0.35, 0.35, tmpProj.sz);
+    const twinkle = 0.78 + 0.22 * Math.sin(seconds * 3.1 + hp.phase);
+
+    const alpha = Math.min(1, ((hp.rimPin ? 0.56 : 0.32) + 0.34 * key + 0.50 * rim + 0.22 * front) * twinkle * brightFactor);
+    const size = Math.max(2.6, hp.size * tmpProj.ss * (1 + 0.24 * rim + Math.max(0, tapBeat)));
+    const half = size * 0.5;
+    const sprite = hp.glint ? pinkGlintSprite : (hp.rimPin || rim + key * 0.6 > 0.72) ? pinkDotSprites[2] : key > 0.34 ? pinkDotSprites[1] : pinkDotSprites[0];
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(sprite, tmpProj.sx - half, tmpProj.sy - half, size, size);
   }
+
+  // Heart-tap pink burst ripple easter egg
+  if (pulseAge >= 0 && pulseAge < 1.1 && lightsEnabled) {
+    const t = pulseAge / 1.1;
+    const burstR = r * (0.6 + t * 2.6);
+    const fade = (1 - t) * (1 - t);
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * TAU + t * 0.6;
+      const bx = cx + Math.cos(a) * burstR;
+      const by = cy + Math.sin(a) * burstR * 0.86;
+      const bsize = Math.max(3, r * (0.28 - t * 0.16));
+      ctx.globalAlpha = fade * 0.92;
+      ctx.drawImage(i % 2 === 0 ? pinkGlintSprite : pinkDotSprites[1], bx - bsize * 0.5, by - bsize * 0.5, bsize, bsize);
+    }
+  }
+
+  // Soft pink glitter trails descending into the top of the tree (behind front photos)
   if (lightsEnabled) {
-    ctx.globalAlpha = 0.46 + 0.04 * breath;
-    ctx.drawImage(whiteGlowSprite, -r * 1.35, -r * 1.35, r * 2.7, r * 2.7);
     const glitters = isTouch ? qualityMode.mobileGlitter : qualityMode.desktopGlitter;
     for (let i = 0; i < glitters; i++) {
       const progress = (i * 0.618034 + seconds * 0.20) % 1;
-      const sx = Math.sin(i * 2.41 + seconds * 0.6) * r * (0.14 + progress * 0.66);
-      const sy = r * (1.15 + progress * 1.35);
-      const size = r * (0.11 + (i % 3) * 0.036);
-      ctx.globalAlpha = Math.sin(Math.PI * progress) * 0.68;
-      ctx.drawImage(whiteGlowSprite, sx - size * 0.5, sy - size * 0.5, size, size);
+      const sx = cx + Math.sin(i * 2.41 + seconds * 0.6) * r * (0.14 + progress * 0.72);
+      const sy = cy + r * (1.02 + progress * 1.45);
+      const size = Math.max(2.2, r * (0.15 + (i % 3) * 0.04));
+      ctx.globalAlpha = Math.sin(Math.PI * progress) * 0.76;
+      ctx.drawImage(i % 3 === 0 ? pinkGlintSprite : pinkDotSprites[1], sx - size * 0.5, sy - size * 0.5, size, size);
     }
   }
   ctx.restore();
@@ -728,12 +1178,20 @@ function paint(time) {
   insertionSortPhotos(backPhotos);
   insertionSortPhotos(frontPhotos);
 
-  // 1. Base halo + Back garlands (wires & bulbs)
+  // 1. Base pink galaxy vortex + back pink spiral ribbon (strictly behind all photos)
   if (lightsEnabled) {
     projectInto(basePoint, baseProj);
-    const spread = baseProj.ss * 4.25;
-    ctx.globalAlpha = 0.17;
-    ctx.drawImage(starHaloSprite, baseProj.sx - spread, baseProj.sy - spread * 0.34, spread * 2, spread * 0.68);
+    const spread = baseProj.ss * 4.35;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.22;
+    ctx.drawImage(heartAuraSprite, baseProj.sx - spread, baseProj.sy - spread * 0.34, spread * 2, spread * 0.68);
+    ctx.globalAlpha = 0.14;
+    ctx.drawImage(starHaloSprite, baseProj.sx - spread * 0.85, baseProj.sy - spread * 0.28, spread * 1.7, spread * 0.56);
+    drawBaseGalaxy(time);
+    updatePinkRibbon(time);
+    drawPinkRibbonPass(time, false);
+    ctx.restore();
     ctx.globalAlpha = 1;
 
     const beat = lightBeat(time);
@@ -803,13 +1261,22 @@ function paint(time) {
   // 2. Back-facing Polaroids (sorted back-to-front)
   for (let i = 0; i < backPhotos.length; i++) drawCard(backPhotos[i]);
 
-  // Reset transform for star & front wire pass
+  // Reset transform for pink ribbon front-pass, 3D heart topper & front wires
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.globalAlpha = 1;
 
-  // 3. Top star (behind front top Polaroids, matching original depth layering)
-  projectInto(topPoint, topProj);
-  drawStar(topProj.sx, topProj.sy, topProj.ss * 0.44, time);
+  // 3. Front pink spiral & spray particles drawn BEFORE all front Polaroids so they
+  //    shimmer around the silhouette and between rows without ever blocking a photo.
+  if (lightsEnabled) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    drawPinkRibbonPass(time, true);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  // 3b. 3D glowing pink particle heart topper (behind front top Polaroids)
+  drawHeart(time);
 
   // 4. Front garland wires (drawn right behind front photos so scallops shine cleanly
   //    in every gap and under bottom rims without slicing across portrait faces)
@@ -883,6 +1350,14 @@ function hitTestPhoto(clientX, clientY, pad) {
     if (Math.abs(lx) <= photo.halfW + pad && Math.abs(ly) <= photo.halfH + pad) return photo.i;
   }
   return -1;
+}
+
+function hitTestHeart(clientX, clientY, pad) {
+  const rect = scene.getBoundingClientRect();
+  const dx = clientX - rect.left - topProj.sx;
+  const dy = clientY - rect.top - topProj.sy;
+  const r = heartScreenR + pad;
+  return dx * dx + dy * dy <= r * r;
 }
 
 function bouncePhoto(i) {
@@ -1094,6 +1569,8 @@ scene.addEventListener('pointerup', e => {
     } else {
       lastTap = { index: picked, time: now };
     }
+  } else if (!moved && hitTestHeart(e.clientX, e.clientY, drag.touch ? 12 : 6)) {
+    heartPulseAt = performance.now();
   } else if (moved && !reduceMotion.matches) {
     // Discard stale velocity if finger paused before lifting.
     if (performance.now() - drag.lastTime > 90) yawVelocity = 0;
