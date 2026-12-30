@@ -6,9 +6,10 @@
   <title>冬日照片树 · 64 张照片</title>
   <meta name="theme-color" content="#040712">
   <link rel="icon" href="data:,">
-  <link rel="preload" as="image" href="thumbs-atlas.jpg?v=5ac4fb9b9c">
-  <link rel="stylesheet" href="album.css?v=c403f8334b">
-  <script defer src="album.js?v=c403f8334b"></script>
+  <link rel="preload" as="image" href="thumbs-atlas-sm.webp?v=5ac4fb9b9c" type="image/webp" media="(max-width: 570px)">
+  <link rel="preload" as="image" href="thumbs-atlas.webp?v=5ac4fb9b9c" type="image/webp" media="(min-width: 571px)">
+  <link rel="stylesheet" href="album.css?v=mobile1">
+  <script defer src="album.js?v=mobile1"></script>
   <noscript>
     <style>
       body { overflow:auto; padding:18px 10px; background:#061713 }
@@ -20,11 +21,8 @@
   </noscript>
 </head>
 <body>
-  <main id="scene" aria-label="三维照片圣诞树">
-    <canvas id="lights" aria-hidden="true"></canvas>
-    <div id="ornaments"></div>
-    <canvas id="ribbon-glow" aria-hidden="true"></canvas>
-    <canvas id="snow" aria-hidden="true"></canvas>
+  <main id="scene" aria-label="三维照片圣诞树" tabindex="0">
+    <canvas id="stage" aria-hidden="true"></canvas>
   </main>
   <aside id="palette-dock" aria-label="灯光配色"></aside>
   <header><span class="star" aria-hidden="true">✷</span><div><h1>冬日照片树</h1><p>64 张照片</p></div></header>
@@ -45,11 +43,15 @@
   <dialog id="viewer" aria-label="相册大图">
     <article>
       <div class="viewer-head"><span>冬日照片树<span class="touch"><b> / </b> 左右滑动翻页</span></span><button id="close" aria-label="关闭大图">×</button></div>
-      <div class="image-frame"><img id="full" alt="" draggable="false"></div>
+      <div class="image-frame"><img id="full" alt="" draggable="false" decoding="async"></div>
       <div class="viewer-foot"><button id="previous">上一张</button><output id="count" aria-live="polite"></output><button id="next">下一张</button></div>
     </article>
   </dialog>
-  <audio id="bgm" src="music.wav" autoplay loop preload="auto" playsinline></audio>
+  <audio id="bgm" loop preload="none" playsinline>
+    <source src="music.m4a?v=mobile1" type="audio/mp4">
+    <source src="music.mp3?v=mobile1" type="audio/mpeg">
+    <source src="music.wav" type="audio/wav">
+  </audio>
   <noscript>
     <section id="pictures" aria-label="照片集">
       <img loading="lazy" width="914" height="1570" src="photos/01.jpg?v=5ac4fb9b9c" alt="第 1 张照片">
